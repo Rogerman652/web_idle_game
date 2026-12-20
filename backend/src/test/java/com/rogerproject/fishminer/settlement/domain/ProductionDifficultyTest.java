@@ -132,7 +132,8 @@ class ProductionDifficultyTest {
     }
 
     @Test void lateV8SaveUsesCommittedProgressAndInitializesNewTargetsOnce() {
-        long cut = CONFIG.releases().lastKey();
+        long cut = CONFIG.releases().entrySet().stream()
+                .filter(e -> "test-v9".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
         var timeline = new GameEngine(CONFIG.releases(), () -> 0, 10000, NO_BONUS);
         var old = timeline.newGame(cut - 1);
         old.skills.get("采药").level = 20;

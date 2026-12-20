@@ -16,6 +16,7 @@ import RewardPopup from './components/RewardPopup.vue'
 
 const game = useGame()
 const s = computed(() => game.saved)
+const navigation = computed(() => pages.filter(p => p.type !== 'SECRET' || s.value?.tempering))
 const route = useRoute(),
   router = useRouter()
 const menu = ref(false),
@@ -123,7 +124,7 @@ onUnmounted(() => {
     </header>
     <div class="layout">
       <nav :class="{ open: menu }" aria-label="玩法">
-        <RouterLink v-for="p in pages" :key="p.id" :to="{ name: p.id }"
+        <RouterLink v-for="p in navigation" :key="p.id" :to="{ name: p.id }"
           ><InkIcon group="navigation" :code="p.id" />{{ p.title }}</RouterLink
         >
       </nav>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useGame } from '../store'
+import SecretList from '../components/SecretList.vue'
+import SecretDetail from '../components/SecretDetail.vue'
 import ActivitySelection from './ActivitySelection.vue'
 import ProductionInfo from '../components/ProductionInfo.vue'
 import GainList from '../components/GainList.vue'
@@ -20,13 +22,20 @@ import Hunting from '../components/Hunting.vue'
 import Battle from '../components/Battle.vue'
 import Breakthrough from '../components/Breakthrough.vue'
 import InkIcon from '../components/InkIcon.vue'
-const props = defineProps<{ type: ActivityType; now: number }>()
+const props = defineProps<{ type: ActivityType; now: number; forge?: '装备' | '工具' }>()
 const route = useRoute(),
+  router = useRouter(),
   game = useGame()
 const s = computed(() => game.saved!)
 const a = computed(() => s.value.attributes)
 const library = computed(() => props.type === 'STUDY' && !!s.value.methodCatalog?.[s.value.equippedMethod])
-const items = computed(() => s.value.availableActivities.filter((t) => t.type === props.type))
+const items = computed(() => s.value.availableActivities.filter(t => t.type === props.type &&
+  (props.forge ? t.skill === '炼器' && t.category === props.forge : t.skill !== '炼器')))
+const back = computed(() => ({ name: route.name!, query: props.forge === '工具' ? { tab: 'tools' } : {} }))
+// 旧书签只有配方编号，等角色快照提供配方分类后再定位。
+watch(() => route.name === 'crafting' && route.query.target &&
+  s.value.availableActivities.find(t => t.skill === '炼器' && t.targetCode === route.query.target),
+  recipe => { if (recipe) void router.replace(link(recipe)) }, { immediate: true })
 const group = ref('')
 const category = ref('全部')
 const selection = computed(() => props.type !== 'CULTIVATION' && route.query.target == null)
@@ -78,9 +87,10 @@ async function start() {
 </script>
 <template>
   <MethodLibrary v-if="library" />
-  <ActivitySelection v-else-if="selection" :type="type" v-model:group="group" v-model:category="category" />
+  <SecretList v-else-if="selection && type === 'SECRET'" :snapshot="s" :now="now" />
+  <ActivitySelection v-else-if="selection" :type="type" :items="items" :forge="forge" v-model:group="group" v-model:category="category" />
   <GamePanel v-else :title="type === 'CULTIVATION' ? '修炼' : undefined">
-    <RouterLink v-if="type !== 'CULTIVATION'" class="back-link" :to="{ name: route.name! }">← 返回{{ names[type] }}列表</RouterLink>
+    <RouterLink v-if="type !== 'CULTIVATION'" class="back-link" :to="back">← 返回{{ forge ? forge + '打造' : type === 'SECRET' ? '秘境' : names[type] }}列表</RouterLink>
     <template v-if="selected">
       <div v-if="selected.targetCode" class="work-head">
         <InkIcon :code="outputOf(selected)" />
@@ -116,6 +126,7 @@ async function start() {
         <Hunting v-if="hunt" :snapshot="s" :hunt="hunt" :monster="preview?.monster ?? s.monster" :now="now" />
         <Battle v-else-if="!s.hunt" :now="now" />
       </template>
+      <SecretDetail v-if="selected.secret" :snapshot="s" :zone="preview?.secret ?? selected.secret" :rounds="preview?.maxRounds" />
       <div :class="{ 'work-grid': production && preview }">
         <ProductionInfo v-if="production && preview" :item="selected" :preview="preview" />
         <div class="work-block">
@@ -161,7 +172,7 @@ async function start() {
               <p>不计节省可尝试 {{ preview.maxRounds }} 轮</p>
             </template>
           </template>
-          <template v-if="active && production">
+          <template v-if="active && (production || selected.secret)">
             <ProgressBar v-if="active.periodMs" title="本轮进度" tone="qi" :value="round" :max="active.periodMs"
               :caption="round >= active.periodMs ? '等待结算' : '预计剩余 ' + ((active.periodMs - round) / 1000).toFixed(1) + ' 秒'" />
             <strong>本次已结算 {{ active.roundNo }} 轮</strong>
@@ -184,7 +195,7 @@ async function start() {
             <GameButton v-else primary :busy="game.busy" :disabled="game.locked || !preview?.available" @click="start">
               {{ s.activity ? '切换到' : '开始' }}{{ verb }}{{ selected.targetCode }}
             </GameButton>
-            <RouterLink v-if="type !== 'CULTIVATION'" :to="{ name: route.name! }">返回列表</RouterLink>
+            <RouterLink v-if="type !== 'CULTIVATION'" :to="back">返回列表</RouterLink>
           </div>
         </div>
       </div>

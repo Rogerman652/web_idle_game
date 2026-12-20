@@ -2,6 +2,7 @@ package com.rogerproject.fishminer.settlement.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rogerproject.fishminer.gamedata.GameConfig;
+import com.rogerproject.fishminer.settlement.application.GameService;
 import com.rogerproject.fishminer.settlement.domain.Fraction;
 import com.rogerproject.fishminer.settlement.domain.GameEngine;
 import com.rogerproject.fishminer.settlement.domain.GameState;
@@ -30,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("integration")
 class GamePersistenceIntegrationTest {
     @Autowired GameRepository repository;
+    @Autowired GameService service;
     @Autowired GameConfig config;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
@@ -135,6 +137,77 @@ class GamePersistenceIntegrationTest {
             assertEquals(5, db.queryForObject("SELECT count(*) FROM inventory_stack WHERE world_id=? AND character_id=?",
                     Integer.class, other, second.characterId));
             assertEquals(0, db.queryForObject("SELECT count(*) FROM settlement_segment WHERE world_id=?", Integer.class, other));
+        });
+    }
+
+    private GameState.Stack addSwords(GameState state, String quality, int attack) {
+        var piece = new GameState.Stack();
+        piece.itemCode = "铁剑";
+        piece.quantity = 2;
+        piece.quality = quality;
+        piece.stat = "attack";
+        piece.value = attack;
+        piece.variantKey = "1:" + quality + ":attack:" + attack;
+        state.inventory.add(piece);
+        return piece;
+    }
+
+    @Test
+    void batchDismantleIsScopedAtomicAndReplayable() throws Exception {
+        var owner = player();
+        var input = json.createObjectNode();
+        var items = input.putArray("items");
+        String path = "equipment/dismantle-batch";
+        transactions.executeWithoutResult(tx -> {
+            var other = UUID.randomUUID();
+            db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
+            var foreign = create(owner, other);
+            var s = create(owner, world);
+            assertTrue(engine.advance(s, config.releases().lastKey()));
+            assertTrue(engine.advance(foreign, config.releases().lastKey()));
+            var spare = addSwords(foreign, "优良", 6);
+            var plain = addSwords(s, "普通", 5);
+            var good = addSwords(s, "优良", 6);
+            s.stateVersion++;
+            foreign.stateVersion++;
+            repository.save(s);
+            repository.save(foreign);
+            items.addObject().put("stackId", plain.stackId.toString()).put("quantity", "1");
+            var last = items.addObject().put("stackId", spare.stackId.toString()).put("quantity", "2");
+            assertEquals(404, service.command(owner, path, input, UUID.randomUUID()).status());
+            last.put("stackId", good.stackId.toString());
+        });
+        transactions.executeWithoutResult(tx -> {
+            assertEquals(200, service.command(owner, path, input, key).status());
+            assertTrue(repository.find(owner, true).inventory.stream().anyMatch(i -> "炼器精华".equals(i.itemCode)));
+            tx.setRollbackOnly();
+        });
+        transactions.executeWithoutResult(tx -> {
+            var restored = repository.find(owner, false);
+            assertNull(repository.operation(restored, key));
+            assertEquals(4, restored.inventory.stream().filter(i -> "铁剑".equals(i.itemCode)).mapToLong(i -> i.quantity).sum());
+        });
+        var barrier = new CyclicBarrier(2);
+        record Submission(UUID id, int status) {}
+        Callable<Submission> change = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            var id = UUID.randomUUID();
+            return new Submission(id, service.command(owner, path, input, id).status());
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var results = pool.invokeAll(List.of(change, change));
+            var first = results.getFirst().get();
+            var second = results.getLast().get();
+            assertEquals(List.of(200, 404), java.util.stream.Stream.of(first, second).map(Submission::status).sorted().toList());
+            var winner = first.status() == 200 ? first : second;
+            var replay = service.command(owner, path, input, winner.id());
+            assertEquals(200, replay.status());
+            assertEquals(Map.of("炼器精华", "7"), replay.data().get("returns"));
+        }
+        transactions.executeWithoutResult(tx -> {
+            var after = repository.find(owner, false);
+            assertEquals(1, after.inventory.stream().filter(i -> "铁剑".equals(i.itemCode)).mapToLong(i -> i.quantity).sum());
+            assertEquals(7, after.inventory.stream().filter(i -> "炼器精华".equals(i.itemCode)).mapToLong(i -> i.quantity).sum());
         });
     }
 
@@ -414,6 +487,98 @@ class GamePersistenceIntegrationTest {
                 assertEquals("1", totals.path("击败灰狼").asText());
             }
         });
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"8,大斗师,凝元斗晶", "11,斗灵,三元灵心"})
+    void failedCrystalAndPityPersistUntilSuccessfulRetry(int index, String realm, String crystal) {
+        transactions.executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID id = player();
+            var state = create(id, world);
+            assertTrue(engine.advance(state, config.releases().lastKey()));
+            var data = config.version(state.configVersion);
+            state.stageIndex = index;
+            state.cultivation = new Fraction(data.path("stages").get(index).path("required").asLong());
+            state.reserve = state.cultivation.div(5);
+            for (var input : data.path("breakthrough").path(realm).path("inputs").properties()) {
+                var stack = new GameState.Stack();
+                stack.itemCode = input.getKey();
+                stack.quantity = input.getValue().asLong();
+                state.inventory.add(stack);
+            }
+            // 固定两次有效尝试的随机序列，先失败再成功，每次都从持久化的预览恢复。
+            for (int i = 0; i < 2; i++) {
+                var plan = engine.execute(state, "breakthrough/preview", json.createObjectNode());
+                assertEquals(true, plan.get("available"));
+                state.attempt.seed = (i == 0 ? "01" : "00").repeat(32);
+                state.stateVersion++;
+                repository.save(state);
+                state = repository.find(id, true);
+                var args = json.createObjectNode().put("attemptId", state.attempt.attemptId.toString());
+                var result = engine.execute(state, "breakthrough/confirm", args);
+                assertEquals(i == 1, result.get("success"));
+                state.stateVersion++;
+                repository.save(state);
+                state = repository.find(id, true);
+                assertEquals(i == 0 ? 1 : 0, state.failures);
+                assertEquals(i == 0 ? 1 : 0, state.inventory.stream().filter(st -> crystal.equals(st.itemCode))
+                        .mapToLong(st -> st.quantity).sum());
+                assertEquals(result.get("success"), engine.execute(state, "breakthrough/confirm", args).get("success"));
+            }
+            assertEquals(index + 1, state.stageIndex);
+            assertEquals(0, db.queryForObject("SELECT failures FROM breakthrough_progress WHERE character_id=? AND target_id=?",
+                    Integer.class, state.characterId, realm));
+        });
+    }
+
+    @Test
+    void concurrentSecretRoundAndIdleProgressSurviveReload() throws Exception {
+        long cut = config.releases().lastKey();
+        UUID owner = transactions.execute(tx -> {
+            UUID id = player();
+            var state = create(id, world);
+            assertTrue(engine.advance(state, cut));
+            state.stageIndex = 11;
+            state.failures = 1;
+            state.supplyCenti = 10000;
+            state.secretMisses.put("地火淬体果", 59);
+            state.temperUses.put("石髓液", 2);
+            engine.execute(state, "activities/start",
+                    json.createObjectNode().put("type","SECRET").put("targetCode","赤焰地窟·核心"));
+            state.stateVersion++;
+            repository.save(state);
+            return id;
+        });
+        var barrier = new CyclicBarrier(2);
+        Callable<Void> sync = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            transactions.executeWithoutResult(tx -> {
+                var state = repository.find(owner, true);
+                assertEquals(1, state.failures);
+                assertEquals(1440000, state.activity.huntRound.periodMs());
+                assertTrue(engine.advance(state, cut + 1440000));
+                state.stateVersion++;
+                repository.save(state);
+            });
+            return null;
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (var result : pool.invokeAll(List.of(sync, sync))) result.get();
+        }
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertEquals(1, state.activity.roundNo);
+            assertTrue(state.secretMisses.isEmpty());
+            for (String item : List.of("地火灵晶", "地火淬体果"))
+                assertEquals(1, state.inventory.stream().filter(i -> item.equals(i.itemCode)).mapToLong(i -> i.quantity).sum());
+            engine.execute(state, "activities/stop", json.createObjectNode().put("activityId", state.activity.activityId.toString()));
+            state.stateVersion++;
+            repository.save(state);
+            assertEquals(2, repository.find(owner, true).temperUses.get("石髓液"));
+            tx.setRollbackOnly();
+        });
+        transactions.executeWithoutResult(tx -> assertEquals(1, repository.find(owner, true).activity.roundNo));
     }
 
     @Test

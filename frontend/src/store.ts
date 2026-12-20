@@ -327,10 +327,11 @@ export const useGame = defineStore('game', () => {
       if (id === epoch) busy.value = false
     }
   }
-  async function query<T>(url: string, params: object = {}) {
+  async function query<T>(url: string, params: object = {}, method: 'GET' | 'POST' = 'GET') {
     const id = epoch
     try {
-      const data = await request<T>(url, params)
+      if (method === 'POST' && !session.value) return
+      const data = await request<T>(url, params, method === 'POST' ? session.value?.csrfToken : undefined)
       if (id === epoch) return data
     } catch (ex) {
       await failure(ex, id)

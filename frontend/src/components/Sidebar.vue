@@ -12,6 +12,7 @@ const props = defineProps<{ now: number }>()
 const game = useGame()
 const s = computed(() => game.saved!)
 const current = computed(() => s.value.activity)
+const currentOption = computed(() => s.value.availableActivities.find(t => same(t, current.value)))
 const options = computed(() => s.value.availableActivities.filter((a) => a.unlocked))
 const choice = ref(-1)
 watch(
@@ -31,7 +32,7 @@ async function setDefault() {
 <template>
   <GamePanel title="挂机详情">
     <template v-if="current">
-      <RouterLink :to="link(current)" class="accent">{{ label(current) }}</RouterLink>
+      <RouterLink :to="link(currentOption ?? current)" class="accent">{{ label(current) }}</RouterLink>
       <div class="split">
         <span>已用时间</span><b>{{ duration(now - current.startedAtMs) }}</b>
       </div>

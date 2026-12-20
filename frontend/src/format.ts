@@ -1,4 +1,16 @@
-import type { ActivityType, Target, Item } from './types'
+import type { ActivityType, Target, Item, Attributes, EquipmentPreview } from './types'
+
+export function equipmentChanges(p: EquipmentPreview) {
+  const labels: Partial<Record<keyof Attributes, string>> = {
+    maxHp: '生命上限',
+    maxQi: '斗气上限',
+    attack: '攻击',
+    defense: '防御',
+  }
+  return (Object.keys(labels) as (keyof Attributes)[])
+    .filter((k) => p.before[k] !== p.after[k])
+    .map((k) => labels[k] + ' ' + p.before[k] + ' → ' + p.after[k]).join('，')
+}
 
 export const names: Record<ActivityType, string> = {
   CULTIVATION: '修炼',
@@ -6,6 +18,7 @@ export const names: Record<ActivityType, string> = {
   CRAFTING: '制造',
   STUDY: '参悟',
   HUNTING: '狩猎',
+  SECRET: '探索',
 }
 export const same = (a: Target | null, b: Target | null) =>
   a?.type === b?.type && a?.targetCode === b?.targetCode

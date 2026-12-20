@@ -18,7 +18,9 @@ final class Hunting {
     }
 
     HuntRound plan(String name) {
-        var enemy = r.c.path("monsters").path(name);
+        var zone = r.c.path("secrets").path(name);
+        boolean secret = !zone.isMissingNode();
+        var enemy = secret ? zone : r.c.path("monsters").path(name);
         long speed = r.bonus("speedPpm", r.methodLevel()) + r.passive("speedPpm") + r.insight("speedPpm");
         long duration = new Fraction(enemy.path("periodMs").asLong())
                 .mul(enemy.path("referenceAttack").asLong()).div(r.stat("attack"))
@@ -29,6 +31,12 @@ final class Hunting {
                 .div(r.stat("maxHp")).sub(new Fraction(r.passive("reduction")));
         long cents = cost.compareTo(Fraction.ZERO) <= 0 ? 0 : cost.mul(100)
                 .mul(PPM - r.passive("savingPpm")).div(PPM + r.passive("efficiencyPpm")).ceil();
+        duration = Math.max(duration, enemy.path("minPeriodMs").asLong());
+        cents = Math.max(cents, 100 * enemy.path("minSupply").asLong());
+        if (secret) {
+            return new HuntRound(Math.min(duration, zone.path("periodMs").asLong()), cents,
+                    0, Map.of(), 0, null, null);
+        }
         var drops = new LinkedHashMap<String,Long>();
         for (var e : enemy.path("drops").properties()) {
             String item = e.getKey();
@@ -38,8 +46,7 @@ final class Hunting {
             if ("狼牙坠".equals(item)) chance = chance.mul(100 + r.talent("福缘")).div(100);
             drops.put(item, Math.min(PPM, chance.floor()));
         }
-        return new HuntRound(Math.max(duration, enemy.path("minPeriodMs").asLong()),
-                Math.max(cents, 100 * enemy.path("minSupply").asLong()),
+        return new HuntRound(duration, cents,
                 enemy.path("cultivation").asLong() * (PPM + r.passive("rewardPpm")),
                 drops, r.passive("extraHidePpm"), r.c.has("artXp") ? r.methodName : null,
                 r.c.has("artXp") ? "碎石掌" : null);
@@ -55,7 +62,9 @@ final class Hunting {
 
     void preview(GameState.Target t, Map<String,Object> result, List<Map<String,String>> missing) {
         var next = plan(t.targetCode);
-        if (r.c.has("artXp")) {
+        if ("SECRET".equals(t.type)) {
+            result.put("secret", secretDetails(t.targetCode, r.same(t) ? s.activity.huntRound : next));
+        } else if (r.c.has("artXp")) {
             var monster = (com.fasterxml.jackson.databind.node.ObjectNode) r.c.path("monsters").path(t.targetCode).deepCopy();
             result.put("monster", monster.put("name", t.targetCode));
             result.put("hunt", next);
@@ -81,11 +90,43 @@ final class Hunting {
         if (!available(round)) missing.add(r.material("回血丹", pills(round)));
     }
 
+    Map<String,Object> secretDetails(String code, HuntRound round) {
+        var zone = r.c.path("secrets").path(code);
+        String material = zone.path("material").asText("");
+        String reward = zone.path("reward").asText("");
+        var data = new LinkedHashMap<String,Object>();
+        for (String key : List.of("area", "layer", "enemy", "requirement", "material", "reward")) {
+            data.put(key, zone.path(key).asText(""));
+        }
+        data.put("required", r.c.path("breakthrough").path(zone.path("targetRealm").asText())
+                .path("inputs").path(material).asInt());
+        data.put("periodMs", round.periodMs());
+        data.put("costCenti", round.costCenti());
+        data.put("chancePpm", zone.path("chancePpm").asInt());
+        data.put("pity", zone.path("pity").asInt());
+        data.put("misses", s.secretMisses.getOrDefault(reward, 0));
+        return data;
+    }
+
+    private void explore(String code) {
+        var zone = r.c.path("secrets").path(code);
+        if (zone.has("material")) r.give(zone.path("material").asText(), 1, 0, true);
+        if (!zone.has("reward")) return;
+        String item = zone.path("reward").asText();
+        int left = r.item(item).path("limit").asInt() - s.temperUses.getOrDefault(item, 0);
+        if (r.owned(item) >= left) return;
+        int rounds = s.secretMisses.getOrDefault(item, 0) + 1;
+        if (rounds >= zone.path("pity").asInt() || hit("drop:" + item, zone.path("chancePpm").asLong())) {
+            r.give(item, 1, 0, true);
+            s.secretMisses.remove(item);
+        } else s.secretMisses.put(item, rounds);
+    }
+
     void complete() {
         var a = s.activity;
         HuntRound round = a.huntRound;
         if (!available(round)) {
-            r.stop("缺药停战：回血丹", true);
+            r.stop("SECRET".equals(a.type) ? "缺药停探：回血丹" : "缺药停战：回血丹", true);
             return;
         }
         long count = pills(round);
@@ -97,6 +138,12 @@ final class Hunting {
         r.gain("消耗-补给", new Fraction(-round.costCenti(), 100));
         a.roundNo++;
         a.eventNo++;
+        if ("SECRET".equals(a.type)) {
+            // 共用开轮与补给，不触发狩猎奖励、击杀解锁或实战经验。
+            explore(a.targetCode);
+            a.huntRound = plan(a.targetCode);
+            return;
+        }
         a.kills++;
         if ("灰狼".equals(a.targetCode)) s.wolfKills = Math.incrementExact(s.wolfKills);
         r.gain("击败" + a.targetCode, Fraction.ONE);

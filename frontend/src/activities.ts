@@ -1,6 +1,8 @@
 import type { Option, Snapshot } from './types'
 import { same } from './format'
 
+export const isBreakthroughPill = (code: string) => ['聚气散', '筑基丹', '凝元丹', '融灵丹'].includes(code)
+export const temperLabels = { attack: '攻击力', defense: '防御力', maxHp: '生命上限' }
 export const isSupplyPill = (code: string) => ['回春丹', '生肌丹', '龙血丹', '血玉丹'].includes(code)
 export const isPowerPill = (code: string) => ['聚灵丹', '凝灵丹', '培元丹', '玄灵丹', '天元丹'].includes(code)
 
@@ -21,6 +23,11 @@ export function outputOf(item: Option) {
   return item.itemCode ?? item.targetCode ?? ''
 }
 export function introduction(item: Option, s?: Snapshot) {
+  if (item.secret) return item.secret.enemy + '守卫此地。' + ({
+    赤焰地窟: '深入地火，提升攻击可加快探索。',
+    玄岩古境: '穿过傀儡守卫，提高防御可节省补给。',
+    青木灵谷: '林间毒雾弥漫，提高生命上限可节省补给。',
+  }[item.secret.area] ?? '')
   const output = outputOf(item)
   const description = descriptions[output] || item.effect
   if (description) return description
@@ -30,6 +37,7 @@ export function introduction(item: Option, s?: Snapshot) {
   return '用于制作' + names.slice(0, 3).join('、') + (names.length > 3 ? '等。' : '。')
 }
 export function requirement(item: Option) {
+  if (item.secret) return item.secret.requirement
   if (item.type === 'HUNTING') return item.minStageIndex ? '斗师前期' : '建角开放'
   return item.skill ? item.skill + ' Lv.' + item.level : '已学习'
 }
@@ -42,6 +50,7 @@ export function status(s: Snapshot, item: Option) {
 }
 export function sourceOf(s: Snapshot, code: string) {
   return s.availableActivities.find(t => t.targetCode === code || t.rareItem === code)
+    ?? s.availableActivities.find(t => t.secret?.material === code || t.secret?.reward === code)
     ?? s.availableActivities.find(t => t.type === 'HUNTING' &&
       (code === '悟道果' ? t.targetCode === '通灵猿' : t.targetCode === '灰狼' && code in s.monster.drops))
 }

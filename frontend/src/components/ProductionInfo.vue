@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { Option, Preview } from '../types'
 import { useGame } from '../store'
 import { owned, percent } from '../format'
-import { isPowerPill, isSupplyPill, outputOf } from '../activities'
+import { isBreakthroughPill, isPowerPill, isSupplyPill, outputOf } from '../activities'
 import { link } from '../navigation'
 import ProgressBar from './ProgressBar.vue'
 
@@ -53,7 +53,7 @@ const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰�
     </template>
     <p v-if="isPowerPill(code) && growth">药力 {{ growth.power }} / {{ growth.powerCap }} · 丹毒 {{ growth.toxicity }}。服前丹毒超过 {{ growth.toxicityLimit }} 或容量不足时无法服用。</p>
     <p v-if="['回血丹','回气丹'].includes(code)">每次可手动使用一颗。<template v-if="code === '回血丹' && s.hunt">也可作为狩猎补给。</template></p>
-    <RouterLink v-if="['筑基丹','聚气散'].includes(code)" to="/cultivation">仅在突破时选用，前往修炼 →</RouterLink>
+    <RouterLink v-if="isBreakthroughPill(code)" to="/cultivation">突破时选用，前往修炼 →</RouterLink>
     <div v-if="uses.length" class="chips">用于
       <RouterLink v-for="t in uses" :key="t.targetCode!" :to="link(t)">{{ t.targetCode }} ↗</RouterLink>
     </div>

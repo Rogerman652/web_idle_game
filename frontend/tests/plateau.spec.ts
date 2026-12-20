@@ -9,7 +9,7 @@ import { useGame } from '../src/store'
 import type { Snapshot } from '../src/types'
 
 const route = reactive({ query: { target: '通灵猿', hunt: '噬铁兽', scope: 'offline' } })
-vi.mock('vue-router', () => ({ useRoute: () => route }))
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replace: vi.fn() }) }))
 const global = { stubs: { RouterLink: RouterLinkStub, Modal: { template: '<div><slot /></div>' } } }
 const hunt = { periodMs: 45000, costCenti: 855, drops: { 铁矿石: 420000 }, rewardPpm: 200000000, extraHidePpm: 0 }
 function setup() {

@@ -48,6 +48,16 @@ final class GameView {
             result.put("studyBoostMs", state.studyBoostMs.decimal());
             result.put("studyXpPerMinute", engine.studyXpPerMinute(state));
         }
+        if (config.has("secrets")) {
+            var tempering = new LinkedHashMap<String,Object>();
+            config.path("items").properties().forEach(entry -> {
+                var item = entry.getValue();
+                if (item.has("temperStat")) tempering.put(entry.getKey(), fields(
+                        "stat", item.path("temperStat").asText(), "value", item.path("value").asInt(),
+                        "limit", item.path("limit").asInt(), "used", state.temperUses.getOrDefault(entry.getKey(), 0)));
+            });
+            result.put("tempering", tempering);
+        }
         if (config.has("enhancements")) result.put("slotEnhancements", Map.copyOf(state.slotEnhancements));
         if (config.has("inheritance")) result.put("insights", engine.insights(state));
         return result;
@@ -84,8 +94,8 @@ final class GameView {
     private List<Map<String,Object>> options() {
         List<Map<String,Object>> result = new ArrayList<>();
         result.add(option("CULTIVATION", null, JsonNodeFactory.instance.objectNode()));
-        var groups = Map.of("arts", "STUDY", "gathering", "GATHERING", "recipes", "CRAFTING", "monsters", "HUNTING");
-        for (var name : List.of("arts", "gathering", "recipes", "monsters")) {
+        var groups = Map.of("arts", "STUDY", "gathering", "GATHERING", "recipes", "CRAFTING", "monsters", "HUNTING", "secrets", "SECRET");
+        for (var name : List.of("arts", "gathering", "recipes", "monsters", "secrets")) {
             for (var entry : config.path(name).properties()) {
                 if (name.equals("arts") && !state.arts.containsKey(entry.getKey())) continue;
                 result.add(option(groups.get(name), entry.getKey(), entry.getValue()));
@@ -110,6 +120,7 @@ final class GameView {
             option.put("minStageIndex", min);
             option.put("unlocked", state.stageIndex >= min);
         }
+        if ("SECRET".equals(type)) option.putAll(engine.secretSummary(state, new GameState.Target(type, key)));
         return option;
     }
 

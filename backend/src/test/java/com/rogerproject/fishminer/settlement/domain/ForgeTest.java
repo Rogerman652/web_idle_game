@@ -97,6 +97,37 @@ class ForgeTest {
         assertEquals(284, r.owned("炼器精华"));
     }
 
+    @Test void dismantleChecksEveryStackAndTotalBeforeChangingInventory() {
+        var operations = new Operations(r);
+        var sword = give("铁剑", 0, 21);
+        var armor = give("铁甲", 1, 5);
+        var worn = wear(give("狼牙坠", 2, 1));
+        var first = request(sword).put("quantity", "20");
+        var second = request(armor).put("quantity", "5");
+        var batch = JSON.createArrayNode().add(first).add(second);
+        var expected = Map.of("炼器精华", "35");
+        assertEquals(expected, operations.dismantle(batch, true));
+        assertThrows(GameRejection.class, () -> operations.dismantle(List.of(), false));
+        for (var bad : List.of(first, request(worn).put("quantity", "1"),
+                request(r.equipped("炼器")).put("quantity", "1"), second.deepCopy().put("quantity", "6"),
+                second.deepCopy().put("quantity", "0"), second.deepCopy().put("stackId", "missing"))) {
+            assertThrows(GameRejection.class, () -> operations.dismantle(List.of(first, bad), false));
+            assertEquals(21, sword.quantity);
+            assertEquals(5, armor.quantity);
+            assertEquals(0, r.owned("炼器精华"));
+        }
+        r.give("炼器精华", Long.MAX_VALUE - 34, 0, false);
+        assertThrows(GameRejection.class, () -> operations.dismantle(batch, false));
+        assertEquals(21, sword.quantity);
+        assertEquals(5, armor.quantity);
+        r.remove(r.stack("炼器精华", ""), 1);
+        assertEquals(expected, operations.dismantle(batch, false));
+        assertEquals(Long.MAX_VALUE, r.owned("炼器精华"));
+        assertEquals(1, sword.quantity);
+        assertFalse(state.inventory.contains(armor));
+        assertSame(worn, r.equipped("饰品"));
+    }
+
     @Test void thresholdsRoundingInheritanceAndCaps() {
         var sword = wear(give("铁剑", 0, 1));
         var args = request(sword);

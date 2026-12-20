@@ -4,9 +4,16 @@ import { inkIcon } from '../src/ink'
 import { pages } from '../src/navigation'
 import type { Item } from '../src/types'
 import ItemSlot from '../src/components/ItemSlot.vue'
+import InkIcon from '../src/components/InkIcon.vue'
 
-it('matches each navigation entry to its own image', () => {
+it('matches the eight navigation images and the secret and forge text fallbacks', () => {
+  expect(pages.filter(p => !['secret', 'forge'].includes(p.id))).toHaveLength(8)
+  expect(pages.find(p => p.id === 'secret')?.title).toBe('秘境')
   for (const page of pages) {
+    if (['secret', 'forge'].includes(page.id)) {
+      expect(mount(InkIcon, { props: { group: 'navigation', code: page.id } }).text()).toBe(page.id === 'forge' ? '器' : '秘')
+      continue
+    }
     expect(inkIcon('navigation', page.id)).toContain('/navigation/' + page.id + '.png')
   }
 })

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useGame } from '../store'
 import type { Item } from '../types'
-import { isPowerPill, isSupplyPill, outputOf, sourceOf } from '../activities'
+import { isBreakthroughPill, isPowerPill, isSupplyPill, outputOf, sourceOf } from '../activities'
 import { link } from '../navigation'
 import { duration, percent } from '../format'
 import InkIcon from './InkIcon.vue'
@@ -14,6 +14,7 @@ const stats: Record<string, string> = {
 }
 const props = defineProps<{ item: Item }>()
 const s = computed(() => useGame().saved!)
+const temper = computed(() => s.value.tempering?.[props.item.itemCode])
 const growth = computed(() => s.value.attributes.growth)
 const source = computed(() => sourceOf(s.value, props.item.itemCode))
 const routes = computed(() => s.value.availableActivities.filter(t => outputOf(t) === props.item.itemCode))
@@ -23,6 +24,10 @@ const purposes = computed(() => s.value.availableActivities.filter((t) => t.inpu
   <p class="item-detail">
     <InkIcon :code="item.itemCode" />
     {{ item.category }} · <template v-if="item.quality || item.tier">{{ item.quality || '第 ' + item.tier + ' 阶' }} · </template>持有 {{ item.quantity }} 件
+  </p>
+  <p v-if="temper">每件永久增加{{ stats[temper.stat] }} {{ temper.value }}，已用 {{ temper.used }} / {{ temper.limit }} 件。</p>
+  <p v-if="source?.secret?.material === item.itemCode || ['凝元斗晶', '三元灵心', '凝元丹', '融灵丹'].includes(item.itemCode)">
+    <RouterLink to="/cultivation">查看破境需求 →</RouterLink>
   </p>
   <p v-if="item.stat">
     基础{{ stats[item.stat] ?? item.stat }} +{{ item.value }} · {{ item.equipSlot }}
@@ -72,7 +77,7 @@ const purposes = computed(() => s.value.availableActivities.filter((t) => t.inpu
     当前 {{ s.studyXpPerMinute }} 经验 / 分钟，剩余 {{ duration(Number(s.studyBoostMs)) }}。
   </p>
   <p v-if="item.itemCode === '凝神丹'">修炼效率提高 {{ percent(item.value) }}，重复使用延长持续时间。</p>
-  <p v-if="['聚气散', '筑基丹'].includes(item.itemCode)">突破成功率增加 {{ item.value / 10000 }} 个百分点，突破时选用。</p>
+  <p v-if="isBreakthroughPill(item.itemCode)">突破成功率增加 {{ item.value / 10000 }} 个百分点，突破时选用。</p>
   <p v-if="item.itemCode === '回血丹' || item.itemCode === '回气丹'">
     恢复 {{ item.value }} 点{{ item.itemCode === '回血丹' ? '生命' : '斗气' }}。
   </p>

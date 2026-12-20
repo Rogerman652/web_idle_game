@@ -9,7 +9,9 @@
     </sql>
     <sql id="breakthroughTarget">
         CASE WHEN c.stage_id::int BETWEEN 0 AND 2 THEN '斗者'
-             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9') THEN '斗师' END
+             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10') THEN '斗师'
+             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version = 'test-v10' THEN '大斗师'
+             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version = 'test-v10' THEN '斗灵' END
     </sql>
     <sql id="attempt">
         jsonb_build_object('attemptId',attempt_id,'targetRealm',target_id,'fingerprint',fingerprint,'pillCode',pill_id,
@@ -42,11 +44,13 @@
                 jsonb_build_object('type',a.default_kind,'targetCode',a.default_target_id) END,
             'studyBoostMs',jsonb_build_object('num',a.study_boost_ms_num,'den',a.study_boost_ms_den),
             'supplyCenti',COALESCE((a.payload->>'supplyCenti')::bigint,0),
+            'temperUses',COALESCE(a.payload->'temperUses','{}'::jsonb),
+            'secretMisses',COALESCE(a.payload->'secretMisses','{}'::jsonb),
             'slotEnhancements',COALESCE(a.payload->'slotEnhancements','{}'::jsonb),
             'power',COALESCE(a.payload->'power','{"num":0,"den":1}'::jsonb),
             'toxicity',COALESCE(a.payload->'toxicity','{"num":0,"den":1}'::jsonb),
             'activity',CASE WHEN a.activity_id IS NOT NULL THEN
-                (a.payload - 'format' - 'supplyCenti' - 'power' - 'toxicity' - 'slotEnhancements') || jsonb_build_object(
+                (a.payload - 'format' - 'supplyCenti' - 'power' - 'toxicity' - 'slotEnhancements' - 'temperUses' - 'secretMisses') || jsonb_build_object(
                     'huntRound',(a.payload->'huntRound') || jsonb_build_object(
                         'methodCode',a.hunt_method_code,'skillCode',a.hunt_skill_code),
                     'seed',a.rng_state->'seed','algorithmVersion',a.rng_state->'algorithmVersion',
@@ -208,7 +212,9 @@
             UPDATE breakthrough_progress SET failures=0
             WHERE <include refid="owned"/> AND failures != 0
               AND ((target_id='斗者' AND #{s.stageIndex} >= 3)
-                OR (target_id='斗师' AND #{s.stageIndex} >= 6))
+                OR (target_id='斗师' AND #{s.stageIndex} >= 6)
+                OR (target_id='大斗师' AND #{s.stageIndex} >= 9)
+                OR (target_id='斗灵' AND #{s.stageIndex} >= 12))
         ), pity AS (
             INSERT INTO breakthrough_progress (world_id,character_id,target_id,failures)
             SELECT c.world_id,c.character_id,<include refid="breakthroughTarget"/>,#{s.failures}

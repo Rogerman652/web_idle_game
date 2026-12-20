@@ -9,6 +9,8 @@ const failed = ref<string>()
 <template>
   <span class="ink-icon" aria-hidden="true">
     <img v-if="src && src !== failed" :key="src" :src="src" alt="" @error="failed = src" />
+    <template v-else-if="group === 'navigation' && code === 'secret'">秘</template>
+    <template v-else-if="group === 'navigation' && code === 'forge'">器</template>
     <template v-else-if="group !== 'navigation'">{{ code.slice(0, 1) }}</template>
   </span>
 </template>

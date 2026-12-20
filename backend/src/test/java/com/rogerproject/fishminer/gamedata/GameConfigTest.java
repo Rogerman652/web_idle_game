@@ -26,6 +26,21 @@ class GameConfigTest {
     @TempDir Path directory;
 
     @Test
+    void secretTablesRequireAllTiersValidPityAndReachableIngredients() {
+        var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v10");
+        for (var path : List.of("/secrets/赤焰地窟·内域", "/secrets/青木灵谷·核心", "/items/石髓液",
+                "/breakthrough/斗灵", "/breakthrough/大斗师")) {
+            var bad = valid.deepCopy();
+            bad.at(path).requireNonNull();
+            ((ObjectNode) bad.at(path)).removeAll();
+            assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+        }
+        var bad = valid.deepCopy();
+        object(bad, "/secrets/赤焰地窟·内域").put("pity", 0);
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+    }
+
+    @Test
     void difficultyRequiresOrderedLevelsPositiveSpeedAndDecreasingRates() throws IOException {
         var config = (ObjectNode) GameConfig.forTests(ROOT).version("test-v9");
         GameConfigValidator.check(config);

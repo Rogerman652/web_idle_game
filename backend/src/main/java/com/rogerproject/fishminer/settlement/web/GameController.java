@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -64,7 +65,7 @@ public class GameController {
     }
 
     @GetMapping("/activities/preview")
-    @Operation(summary = "按当前快照预览活动", description = "传 type 和 targetCode，修炼可省略目标。test-v9 采集制造附成品编号、技能阶、难度、速度和经验倍率。test-v8 起狩猎返回对应 monster、hunt 和 methodHunts。")
+    @Operation(summary = "按当前快照预览活动", description = "传 type 和 targetCode，修炼可省略目标。test-v9 采集制造附成品编号、技能阶、难度、速度和经验倍率。test-v10 SECRET 提供 secret 层级、奖励、耗时、补给和保底。test-v8 起狩猎返回对应 monster、hunt 和 methodHunts。")
     public ResponseEntity<ApiResponse> preview(@RequestParam MultiValueMap<String,String> params) {
         ObjectNode args = queryArgs(params);
         if (!args.has("targetCode")) args.putNull("targetCode");
@@ -133,6 +134,37 @@ public class GameController {
     public ResponseEntity<ApiResponse> dismantle(@RequestBody JsonNode body,
                                                  @RequestHeader(value=KEY, required=false) String key) {
         return changeStack("equipment/dismantle", body, key);
+    }
+
+    @PostMapping("/equipment/dismantle-batch/preview")
+    @Operation(summary = "只读预览整批分解返还", description = "items 为非空数组，每项包含唯一 stackId 和正整数字符串 quantity。返回合计 returns。")
+    public ResponseEntity<ApiResponse> previewDismantleBatch(@RequestBody JsonNode body) {
+        return Api.ok(service.query(Api.playerId(), "equipment/dismantle-batch/preview", batch(body)));
+    }
+
+    @PostMapping("/equipment/dismantle-batch")
+    @Operation(summary = "整批分解未穿戴战斗装备", description = "与批量预览使用相同 items，整批共用一个幂等键。返回合计 returns 和 snapshot。")
+    public ResponseEntity<ApiResponse> dismantleBatch(@RequestBody JsonNode body,
+                                                      @RequestHeader(value=KEY, required=false) String key) {
+        return command("equipment/dismantle-batch", batch(body), Api.requestId(key));
+    }
+
+    private static ObjectNode batch(JsonNode body) {
+        only(body, "items");
+        var items = body.path("items");
+        if (!items.isArray() || items.isEmpty()) throw invalid("items");
+        Set<UUID> seen = new HashSet<>();
+        var args = JsonNodeFactory.instance.objectNode();
+        var normalized = args.putArray("items");
+        for (var item : items) {
+            only(item, "stackId", "quantity");
+            uuid(item, "stackId");
+            UUID id = UUID.fromString(item.get("stackId").textValue());
+            if (!seen.add(id)) throw invalid("stackId");
+            numberString(item, "quantity", false);
+            normalized.addObject().put("stackId", id.toString()).put("quantity", item.get("quantity").textValue());
+        }
+        return args;
     }
 
     @PostMapping("/equipment/promote")
@@ -247,7 +279,7 @@ public class GameController {
 
     private static void target(JsonNode body) {
         only(body, "type", "targetCode");
-        oneOf(body, "type", "CULTIVATION", "GATHERING", "CRAFTING", "STUDY", "HUNTING");
+        oneOf(body, "type", "CULTIVATION", "GATHERING", "CRAFTING", "STUDY", "HUNTING", "SECRET");
         if ("CULTIVATION".equals(body.path("type").textValue())) {
             if (!body.path("targetCode").isNull()) throw invalid("targetCode");
         } else string(body, "targetCode");

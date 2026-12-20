@@ -70,7 +70,8 @@ public final class GameEngine {
                 || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6", "test-v7")
                 .contains(state.configVersion) && "test-v8".equals(next)
                 || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6", "test-v7", "test-v8")
-                .contains(state.configVersion) && "test-v9".equals(next);
+                .contains(state.configVersion) && "test-v9".equals(next)
+                || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]");
     }
 
     // 旧档已结算的区间不重放。跨入周期版时丢弃未完成的战场，保留计数和累计收益。
@@ -151,6 +152,13 @@ public final class GameEngine {
 
     public Map<String,Long> insights(GameState s) { return rules(s).insights(); }
 
+    public Map<String,Object> secretSummary(GameState s, GameState.Target target) {
+        var r = rules(s);
+        var hunt = new Hunting(r);
+        var round = r.same(target) ? s.activity.huntRound : hunt.plan(target.targetCode);
+        return Map.of("unlocked", r.unlocked(target), "secret", hunt.secretDetails(target.targetCode, round));
+    }
+
     public Map<String,Long> skill(GameState s) { return rules(s).skill(); }
 
     public Map<String,Object> attributes(GameState s) { return rules(s).attributes(); }
@@ -216,6 +224,8 @@ public final class GameEngine {
         Rules r = rules(s);
         if (action.equals("activities/preview")) return r.preview(r.target(args));
         if (action.equals("equipment/preview")) return new Operations(r).gear(args, args.path("action").asText(), true);
+        if (action.equals("equipment/dismantle-batch/preview"))
+            return Map.of("returns", new Operations(r).dismantle(args.path("items"), true));
         if (s.catchupTargetAtMs != null) throw new GameRejection("SETTLING", "仍在结算");
         if (action.startsWith("breakthrough/")) return new Operations(r).breakthrough(action, args);
         switch (action) {
@@ -248,6 +258,9 @@ public final class GameEngine {
             case "inventory/use" -> {
                 new Operations(r).use(args);
                 if (r.roundHunt()) r.checkEnd();
+            }
+            case "equipment/dismantle-batch" -> {
+                return Map.of("returns", new Operations(r).dismantle(args.path("items"), false));
             }
             case "equipment/equip", "equipment/unequip", "equipment/dismantle",
                  "equipment/promote", "equipment/enhance" -> {

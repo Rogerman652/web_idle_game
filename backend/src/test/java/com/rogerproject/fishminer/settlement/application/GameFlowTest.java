@@ -76,6 +76,27 @@ class GameFlowTest {
     }
 
     @Test
+    void secretPreviewAndStartUseCurrentGateAndNeverExposeSeeds() throws Exception {
+        now = CONFIG.releases().lastKey();
+        var snapshot = sync().path("snapshot");
+        assertEquals(6, snapshot.path("tempering").size());
+        var zones = snapshot.path("availableActivities").findValues("secret");
+        assertEquals(9, zones.size());
+        var response = mvc.perform(get("/api/activities/preview").param("type","SECRET")
+                .param("targetCode","赤焰地窟·外围")).andExpect(status().isOk()).andReturn().getResponse();
+        var preview = JSON.readTree(response.getContentAsByteArray()).path("data");
+        assertFalse(preview.path("available").asBoolean());
+        assertEquals(80, preview.at("/secret/required").asInt());
+        assertNull(state.activity);
+        state.stageIndex = 8;
+        state.cultivation = new com.rogerproject.fishminer.settlement.domain.Fraction(3047230);
+        state.supplyCenti = 10000;
+        var started = action("activities/start", Map.of("type","SECRET", "targetCode","赤焰地窟·外围"));
+        assertEquals("SECRET", started.at("/snapshot/activity/type").asText());
+        assertFalse(started.toString().contains("seed"));
+    }
+
+    @Test
     void webToEngineInventoryAndFirstBreakthrough() throws Exception {
         var initial = JSON.valueToTree(service.snapshot(player));
         assertEquals(5, initial.path("tools").size());
@@ -106,6 +127,57 @@ class GameFlowTest {
         assertTrue(first.path("success").isBoolean());
         assertEquals(first.path("success"), replay.path("success"));
         assertEquals(before - 20, herbs());
+    }
+
+    @Test void batchPreviewIsReadOnlyAndCommitSettlesOnceWithoutChangingActivity() throws Exception {
+        now = CONFIG.releases().lastKey();
+        sync();
+        action("activities/start", Map.of("type", "GATHERING", "targetCode", "凝血草"));
+        var activity = state.activity.activityId;
+        var sword = new GameState.Stack();
+        sword.itemCode = "铁剑";
+        sword.quality = "普通";
+        sword.quantity = 20;
+        var armor = new GameState.Stack();
+        armor.itemCode = "铁甲";
+        armor.quality = "优良";
+        armor.quantity = 5;
+        state.inventory.addAll(List.of(sword, armor));
+        String path = "equipment/dismantle-batch";
+        var first = Map.of("stackId", sword.stackId, "quantity", "20");
+        var second = Map.of("stackId", armor.stackId, "quantity", "5");
+        var body = Map.of("items", List.of(first, second));
+        long before = state.settledAtMs;
+        int records = history.size();
+        now += 30_000;
+        var read = call(path + "/preview", body, null, 200);
+        assertEquals("35", read.at("/data/returns/炼器精华").asText());
+        assertEquals(before, state.settledAtMs);
+        assertEquals(records, history.size());
+        assertEquals(20, sword.quantity);
+        call(path, body, null, 400);
+        call(path, Map.of("items", List.of()), UUID.randomUUID(), 400);
+        for (var bad : List.of(first, Map.of("stackId", armor.stackId, "quantity", 1),
+                Map.of("stackId", armor.stackId, "quantity", "1", "quality", "优良"),
+                Map.of("stackId", armor.stackId, "quantity", "01"))) {
+            call(path + "/preview", Map.of("items", List.of(first, bad)), null, 400);
+            call(path, Map.of("items", List.of(first, bad)), UUID.randomUUID(), 400);
+        }
+        armor.quantity = 4;
+        call(path, body, UUID.randomUUID(), 422);
+        assertEquals(20, sword.quantity);
+        assertEquals(4, armor.quantity);
+        assertEquals(1, state.activity.roundNo);
+        assertEquals(1, herbs());
+        armor.quantity = 5;
+        var key = UUID.randomUUID();
+        var result = call(path, body, key, 200).path("data");
+        assertEquals("35", result.at("/returns/炼器精华").asText());
+        assertEquals(activity, state.activity.activityId);
+        assertEquals(result, call(path, body, key, 200).path("data"));
+        call(path, Map.of("items", List.of(first)), key, 409);
+        call(path, body, UUID.randomUUID(), 404);
+        assertEquals(35, state.inventory.stream().filter(i -> "炼器精华".equals(i.itemCode)).mapToLong(i -> i.quantity).sum());
     }
 
     @Test void equipmentPreviewAndReplayUseTheSettledSlot() throws Exception {

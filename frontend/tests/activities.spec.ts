@@ -1,12 +1,13 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { expect, it, vi } from 'vitest'
+import Forge from '../src/pages/Forge.vue'
 import Activity from '../src/pages/Activity.vue'
 import { useGame } from '../src/store'
 import type { Snapshot } from '../src/types'
 
-async function setup() {
+async function setup(path = '/crafting') {
   setActivePinia(createPinia())
   const game = useGame()
   const sword = { type: 'CRAFTING', targetCode: '铁剑', skill: '炼器', periodMs: 60000, actualPeriodMs: 57143,
@@ -31,15 +32,17 @@ async function setup() {
   })
   const act = vi.spyOn(game, 'act').mockResolvedValue(undefined)
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/crafting', name: 'crafting', component: Activity }, { path: '/inventory', component: Activity },
+    { path: '/crafting', name: 'crafting', component: Activity, props: { type: 'CRAFTING' } },
+    { path: '/forge', name: 'forge', component: Forge }, { path: '/inventory', component: Activity },
   ] })
-  await router.push('/crafting')
-  const view = mount(Activity, { props: { now: 2000, type: 'CRAFTING' }, global: { plugins: [router] } })
+  await router.push(path)
+  const view = mount({ components: { RouterView }, props: ['now'], template: '<RouterView :now="now" />' },
+    { props: { now: 2000 }, global: { plugins: [router] } })
   return { game, query, act, view, router }
 }
 
 it('only navigates on selection, separates worn stock, displays real progress and stops the right instance', async () => {
-  const { view, query, act, game, router } = await setup()
+  const { view, query, act, game, router } = await setup('/forge')
   expect(query).not.toHaveBeenCalled()
   expect(view.find('.work-actions').exists()).toBe(false)
   await view.get('.choice').trigger('click')
@@ -62,6 +65,7 @@ it('only navigates on selection, separates worn stock, displays real progress an
   expect(act).not.toHaveBeenCalled()
   await router.push('/crafting?target=铁剑')
   await flushPromises()
+  expect(router.currentRoute.value.name).toBe('forge')
   await view.get('.work-actions button').trigger('click')
   expect(act).toHaveBeenCalledWith('/activities/stop', { activityId: 'original' })
   view.unmount()
@@ -69,6 +73,7 @@ it('only navigates on selection, separates worn stock, displays real progress an
 
 it('keeps browsing read-only for locked, invalid and material targets and retains the original on failed switch', async () => {
   const { view, query, act, game, router } = await setup()
+  expect(view.text()).not.toContain('铁剑')
   query.mockResolvedValueOnce({ available: false, reason: '未解锁', missing: [{ itemCode: '铁锭', shortage: '2' }] })
   await router.push('/crafting?target=铁甲')
   await flushPromises()
@@ -85,6 +90,28 @@ it('keeps browsing read-only for locked, invalid and material targets and retain
   await router.push('/crafting?target=失效目标')
   expect(view.text()).toContain('已不可用')
   expect(view.find('.work-actions').exists()).toBe(false)
+  view.unmount()
+})
+
+it('keeps tools in their own forge tab and returns to that tab from the recipe', async () => {
+  const { game, view, router, act } = await setup()
+  const s = game.saved!
+  const tool = { ...s.availableActivities[0], targetCode: '二阶矿镐', category: '工具', slot: '挖矿' }
+  game.saved = { ...s, availableActivities: [...s.availableActivities, tool] }
+  await flushPromises()
+  expect(view.findAll('.choice')).toHaveLength(1)
+  expect(view.text()).toContain('铁锭')
+  await router.push('/forge?tab=tools')
+  await flushPromises()
+  expect(view.findAll('.choice')).toHaveLength(1)
+  expect(view.text()).toContain('二阶矿镐')
+  await view.get('.choice').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.query).toEqual({ tab: 'tools', target: '二阶矿镐' })
+  await view.get('.back-link').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.query).toEqual({ tab: 'tools' })
+  expect(act).not.toHaveBeenCalled()
   view.unmount()
 })
 

@@ -1,0 +1,584 @@
+{
+  "items": {
+    "凝血草": {
+      "category": "材料",
+      "tier": 1
+    },
+    "聚灵草": {
+      "category": "材料",
+      "tier": 1
+    },
+    "百年凝血草": {
+      "category": "材料"
+    },
+    "铁矿石": {
+      "category": "材料",
+      "tier": 1
+    },
+    "铁锭": {
+      "category": "材料"
+    },
+    "魔兽皮": {
+      "category": "材料"
+    },
+    "精制兽皮": {
+      "category": "材料"
+    },
+    "一阶魔核": {
+      "category": "材料"
+    },
+    "回血丹": {
+      "category": "消耗品",
+      "tier": 1,
+      "value": 100
+    },
+    "回气丹": {
+      "category": "消耗品",
+      "tier": 1,
+      "value": 50
+    },
+    "聚灵丹": {
+      "category": "消耗品",
+      "tier": 1,
+      "value": 500
+    },
+    "聚气散": {
+      "category": "消耗品",
+      "tier": 2,
+      "value": 200000
+    },
+    "凝神丹": {
+      "category": "消耗品",
+      "tier": 2,
+      "value": 200000,
+      "durationMs": 3600000
+    },
+    "铁剑": {
+      "category": "装备",
+      "tier": 1,
+      "slot": "武器",
+      "stat": "attack",
+      "value": 5
+    },
+    "铁甲": {
+      "category": "装备",
+      "tier": 1,
+      "slot": "护甲",
+      "stat": "defense",
+      "value": 3
+    },
+    "狼牙坠": {
+      "category": "装备",
+      "tier": 1,
+      "slot": "饰品",
+      "stat": "maxHp",
+      "value": 20
+    },
+    "药锄": {
+      "category": "工具",
+      "slot": "采药",
+      "tier": 1,
+      "level": 1,
+      "speedPpm": 0,
+      "successPpm": 0
+    },
+    "二阶药锄": {
+      "category": "工具",
+      "slot": "采药",
+      "tier": 2,
+      "level": 10,
+      "speedPpm": 100000,
+      "successPpm": 0
+    },
+    "矿镐": {
+      "category": "工具",
+      "slot": "挖矿",
+      "tier": 1,
+      "level": 1,
+      "speedPpm": 0,
+      "successPpm": 0
+    },
+    "二阶矿镐": {
+      "category": "工具",
+      "slot": "挖矿",
+      "tier": 2,
+      "level": 10,
+      "speedPpm": 100000,
+      "successPpm": 0
+    },
+    "丹炉": {
+      "category": "工具",
+      "slot": "炼丹",
+      "tier": 1,
+      "level": 1,
+      "speedPpm": 0,
+      "successPpm": 0
+    },
+    "二阶丹炉": {
+      "category": "工具",
+      "slot": "炼丹",
+      "tier": 2,
+      "level": 10,
+      "speedPpm": 100000,
+      "successPpm": 20000
+    },
+    "加工台": {
+      "category": "工具",
+      "slot": "材料加工",
+      "tier": 1,
+      "level": 1,
+      "speedPpm": 0,
+      "successPpm": 0
+    },
+    "二阶加工台": {
+      "category": "工具",
+      "slot": "材料加工",
+      "tier": 2,
+      "level": 10,
+      "speedPpm": 100000,
+      "successPpm": 0
+    },
+    "炼器炉": {
+      "category": "工具",
+      "slot": "炼器",
+      "tier": 1,
+      "level": 1,
+      "speedPpm": 0,
+      "successPpm": 0
+    },
+    "二阶炼器炉": {
+      "category": "工具",
+      "slot": "炼器",
+      "tier": 2,
+      "level": 10,
+      "speedPpm": 100000,
+      "successPpm": 0
+    },
+    "炼器精华": {
+      "category": "材料"
+    },
+    "筑基丹": {
+      "category": "消耗品",
+      "tier": 2,
+      "value": 200000
+    },
+    "悟道果": {
+      "category": "消耗品",
+      "tier": 2,
+      "value": 1500000,
+      "durationMs": 900000
+    },
+    "赤阳花": {
+      "category": "材料",
+      "tier": 1
+    },
+    "赤铜矿": {
+      "category": "材料",
+      "tier": 1
+    },
+    "白玉石": {
+      "category": "材料",
+      "tier": 1
+    },
+    "凝血精华": {
+      "category": "材料",
+      "tier": 1
+    },
+    "聚灵精华": {
+      "category": "材料",
+      "tier": 1
+    },
+    "赤铜锭": {
+      "category": "材料",
+      "tier": 1
+    },
+    "血灵芝": {
+      "category": "材料",
+      "tier": 2
+    },
+    "灵芝": {
+      "category": "材料",
+      "tier": 2
+    },
+    "清心莲": {
+      "category": "材料",
+      "tier": 2
+    },
+    "赤铁矿": {
+      "category": "材料",
+      "tier": 2
+    },
+    "火晶石": {
+      "category": "材料",
+      "tier": 2
+    },
+    "灵玉矿": {
+      "category": "材料",
+      "tier": 2
+    },
+    "赤铁锭": {
+      "category": "材料",
+      "tier": 2
+    },
+    "灵玉粉": {
+      "category": "材料",
+      "tier": 2
+    },
+    "清心液": {
+      "category": "材料",
+      "tier": 2
+    },
+    "回春丹": {
+      "category": "消耗品",
+      "tier": 2,
+      "supply": true,
+      "value": 400
+    },
+    "凝灵丹": {
+      "category": "消耗品",
+      "tier": 2,
+      "toxicity": 18,
+      "value": 1200
+    },
+    "龙血藤": {
+      "category": "材料",
+      "tier": 3
+    },
+    "紫灵草": {
+      "category": "材料",
+      "tier": 3
+    },
+    "冰灵草": {
+      "category": "材料",
+      "tier": 3
+    },
+    "玄铁矿": {
+      "category": "材料",
+      "tier": 3
+    },
+    "紫晶矿": {
+      "category": "材料",
+      "tier": 3
+    },
+    "寒晶石": {
+      "category": "材料",
+      "tier": 3
+    },
+    "玄铁锭": {
+      "category": "材料",
+      "tier": 3
+    },
+    "寒晶粉": {
+      "category": "材料",
+      "tier": 3
+    },
+    "冰灵液": {
+      "category": "材料",
+      "tier": 3
+    },
+    "三阶药锄": {
+      "category": "工具",
+      "slot": "采药",
+      "tier": 3,
+      "level": 20,
+      "speedPpm": 200000,
+      "successPpm": 0
+    },
+    "三阶矿镐": {
+      "category": "工具",
+      "slot": "挖矿",
+      "tier": 3,
+      "level": 20,
+      "speedPpm": 200000,
+      "successPpm": 0
+    },
+    "三阶丹炉": {
+      "category": "工具",
+      "slot": "炼丹",
+      "tier": 3,
+      "level": 20,
+      "speedPpm": 200000,
+      "successPpm": 40000
+    },
+    "三阶加工台": {
+      "category": "工具",
+      "slot": "材料加工",
+      "tier": 3,
+      "level": 20,
+      "speedPpm": 200000,
+      "successPpm": 0
+    },
+    "三阶炼器炉": {
+      "category": "工具",
+      "slot": "炼器",
+      "tier": 3,
+      "level": 20,
+      "speedPpm": 200000,
+      "successPpm": 0
+    },
+    "生肌丹": {
+      "category": "消耗品",
+      "tier": 3,
+      "supply": true,
+      "value": 1200
+    },
+    "培元丹": {
+      "category": "消耗品",
+      "tier": 3,
+      "toxicity": 20,
+      "value": 2000
+    },
+    "赤血参": {
+      "category": "材料",
+      "tier": 4
+    },
+    "九叶灵芝": {
+      "category": "材料",
+      "tier": 4
+    },
+    "幻心草": {
+      "category": "材料",
+      "tier": 4
+    },
+    "星陨矿": {
+      "category": "材料",
+      "tier": 4
+    },
+    "月华石": {
+      "category": "材料",
+      "tier": 4
+    },
+    "云母石": {
+      "category": "材料",
+      "tier": 4
+    },
+    "星陨锭": {
+      "category": "材料",
+      "tier": 4
+    },
+    "云母粉": {
+      "category": "材料",
+      "tier": 4
+    },
+    "幻心液": {
+      "category": "材料",
+      "tier": 4
+    },
+    "四阶药锄": {
+      "category": "工具",
+      "slot": "采药",
+      "tier": 4,
+      "level": 30,
+      "speedPpm": 300000,
+      "successPpm": 0
+    },
+    "四阶矿镐": {
+      "category": "工具",
+      "slot": "挖矿",
+      "tier": 4,
+      "level": 30,
+      "speedPpm": 300000,
+      "successPpm": 0
+    },
+    "四阶丹炉": {
+      "category": "工具",
+      "slot": "炼丹",
+      "tier": 4,
+      "level": 30,
+      "speedPpm": 300000,
+      "successPpm": 60000
+    },
+    "四阶加工台": {
+      "category": "工具",
+      "slot": "材料加工",
+      "tier": 4,
+      "level": 30,
+      "speedPpm": 300000,
+      "successPpm": 0
+    },
+    "四阶炼器炉": {
+      "category": "工具",
+      "slot": "炼器",
+      "tier": 4,
+      "level": 30,
+      "speedPpm": 300000,
+      "successPpm": 0
+    },
+    "龙血丹": {
+      "category": "消耗品",
+      "tier": 4,
+      "supply": true,
+      "value": 3500
+    },
+    "玄灵丹": {
+      "category": "消耗品",
+      "tier": 4,
+      "toxicity": 10,
+      "value": 2000
+    },
+    "血玉参": {
+      "category": "材料",
+      "tier": 5
+    },
+    "天灵果": {
+      "category": "材料",
+      "tier": 5
+    },
+    "天魂草": {
+      "category": "材料",
+      "tier": 5
+    },
+    "天陨矿": {
+      "category": "材料",
+      "tier": 5
+    },
+    "玄冰晶": {
+      "category": "材料",
+      "tier": 5
+    },
+    "地心炎晶": {
+      "category": "材料",
+      "tier": 5
+    },
+    "天陨锭": {
+      "category": "材料",
+      "tier": 5
+    },
+    "地炎粉": {
+      "category": "材料",
+      "tier": 5
+    },
+    "天魂液": {
+      "category": "材料",
+      "tier": 5
+    },
+    "五阶药锄": {
+      "category": "工具",
+      "slot": "采药",
+      "tier": 5,
+      "level": 40,
+      "speedPpm": 400000,
+      "successPpm": 0
+    },
+    "五阶矿镐": {
+      "category": "工具",
+      "slot": "挖矿",
+      "tier": 5,
+      "level": 40,
+      "speedPpm": 400000,
+      "successPpm": 0
+    },
+    "五阶丹炉": {
+      "category": "工具",
+      "slot": "炼丹",
+      "tier": 5,
+      "level": 40,
+      "speedPpm": 400000,
+      "successPpm": 80000
+    },
+    "五阶加工台": {
+      "category": "工具",
+      "slot": "材料加工",
+      "tier": 5,
+      "level": 40,
+      "speedPpm": 400000,
+      "successPpm": 0
+    },
+    "五阶炼器炉": {
+      "category": "工具",
+      "slot": "炼器",
+      "tier": 5,
+      "level": 40,
+      "speedPpm": 400000,
+      "successPpm": 0
+    },
+    "血玉丹": {
+      "category": "消耗品",
+      "tier": 5,
+      "supply": true,
+      "value": 8000
+    },
+    "天元丹": {
+      "category": "消耗品",
+      "tier": 5,
+      "toxicity": 5,
+      "value": 2000
+    },
+    "凝元斗晶": {
+      "category": "材料"
+    },
+    "凝元丹": {
+      "category": "消耗品",
+      "tier": 3,
+      "value": 200000
+    },
+    "三元灵心": {
+      "category": "材料"
+    },
+    "融灵丹": {
+      "category": "消耗品",
+      "tier": 4,
+      "value": 200000
+    },
+    "赤炎精华": {
+      "category": "材料"
+    },
+    "地火灵晶": {
+      "category": "材料"
+    },
+    "赤焰果": {
+      "category": "消耗品",
+      "tier": 3,
+      "value": 1,
+      "temperStat": "attack",
+      "limit": 3
+    },
+    "地火淬体果": {
+      "category": "消耗品",
+      "tier": 4,
+      "value": 2,
+      "temperStat": "attack",
+      "limit": 1
+    },
+    "玄岩精华": {
+      "category": "材料"
+    },
+    "玄岩灵晶": {
+      "category": "材料"
+    },
+    "石髓液": {
+      "category": "消耗品",
+      "tier": 3,
+      "value": 1,
+      "temperStat": "defense",
+      "limit": 2
+    },
+    "玄岩石髓": {
+      "category": "消耗品",
+      "tier": 4,
+      "value": 1,
+      "temperStat": "defense",
+      "limit": 1
+    },
+    "青木精华": {
+      "category": "材料"
+    },
+    "青木灵晶": {
+      "category": "材料"
+    },
+    "青木灵果": {
+      "category": "消耗品",
+      "tier": 3,
+      "value": 10,
+      "temperStat": "maxHp",
+      "limit": 3
+    },
+    "长生灵果": {
+      "category": "消耗品",
+      "tier": 4,
+      "value": 20,
+      "temperStat": "maxHp",
+      "limit": 1
+    }
+  }
+}

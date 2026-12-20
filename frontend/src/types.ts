@@ -40,7 +40,27 @@ export interface Growth {
   plateau: boolean
   storing: boolean
 }
-export type ActivityType = 'CULTIVATION' | 'GATHERING' | 'CRAFTING' | 'STUDY' | 'HUNTING'
+export type ActivityType = 'CULTIVATION' | 'GATHERING' | 'CRAFTING' | 'STUDY' | 'HUNTING' | 'SECRET'
+export interface Secret {
+  area: string
+  layer: '外围' | '内域' | '核心'
+  enemy: string
+  requirement: string
+  periodMs: number
+  costCenti: number
+  material: string
+  required: number
+  reward: string
+  chancePpm: number
+  misses: number
+  pity: number
+}
+export interface Tempering {
+  stat: 'attack' | 'defense' | 'maxHp'
+  value: number
+  limit: number
+  used: number
+}
 export interface Target {
   type: ActivityType
   targetCode: string | null
@@ -53,6 +73,7 @@ interface ProductionFields {
   skillXpPpm?: number
 }
 export interface Option extends Target, ProductionFields {
+  secret?: Secret
   actualPeriodMs?: number
   successPpm?: number
   maxRounds?: string | null
@@ -161,6 +182,7 @@ export interface Method {
   skill: Pick<Art, 'effectPpm' | 'cost' | 'cooldownMs'>
 }
 export interface Snapshot {
+  tempering?: Record<string, Tempering>
   studyBoostMs?: string
   studyXpPerMinute?: string
   insights?: Partial<Record<InsightStat, number>>
@@ -227,6 +249,10 @@ export interface Inventory {
   page: number
   size: number
 }
+export interface DismantleItem {
+  stackId: string
+  quantity: string
+}
 export interface EquipmentPreview {
   stackId: string
   slot: string
@@ -247,6 +273,7 @@ export interface ImprovementPreview extends EquipmentPreview {
   material: Material
 }
 export interface Preview extends Target, ProductionFields {
+  secret?: Secret
   masteryRewards?: { level: number; effect: string }[]
   masterySpeedPpm?: number
   baseQuantity?: number
@@ -271,6 +298,7 @@ export interface Updated {
   snapshot: Snapshot
 }
 export interface Breakthrough extends Updated {
+  crystal?: string
   attemptId: string | null
   targetRealm: string
   pillCode: string | null
@@ -286,6 +314,7 @@ export interface Breakthrough extends Updated {
   materials: Material[]
 }
 export interface Result extends Updated {
+  crystal?: string
   success: boolean
   loss: string
   restored: string

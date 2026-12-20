@@ -182,6 +182,10 @@ final class Rules {
 
     private long stat(String key, Stack omit, Stack wear, int wearLevel) {
         long n = stage().path(key).asLong();
+        for (var entry : s.temperUses.entrySet()) {
+            var item = item(entry.getKey());
+            if (key.equals(item.path("temperStat").asText())) n += item.path("value").asLong() * entry.getValue();
+        }
         for (Stack st : s.inventory) {
             if (st.slot != null && st != omit && key.equals(st.stat)) n += contribution(st, enhancement(st));
         }
@@ -238,6 +242,7 @@ final class Rules {
             case "CULTIVATION" -> t.targetCode == null;
             case "GATHERING", "CRAFTING" -> t.targetCode != null && !recipe(t).isMissingNode();
             case "STUDY" -> t.targetCode != null && s.arts.containsKey(t.targetCode);
+            case "SECRET" -> t.targetCode != null && c.path("secrets").has(t.targetCode);
             case "HUNTING" -> t.targetCode != null && c.path("monsters").has(t.targetCode);
             default -> false;
         };
@@ -248,9 +253,20 @@ final class Rules {
     }
     boolean roundHunt() { return c.path("monsters").path("灰狼").has("minSupply"); }
 
+    private boolean usesHuntRound(Target t) {
+        return "SECRET".equals(t.type) || ("HUNTING".equals(t.type) && roundHunt());
+    }
+
     boolean periodic(Target t) { return "GATHERING".equals(t.type) || "CRAFTING".equals(t.type); }
 
     boolean unlocked(Target t) {
+        if ("SECRET".equals(t.type)) {
+            var zone = c.path("secrets").path(t.targetCode);
+            int min = zone.path("minStageIndex").asInt();
+            // 同境失败次数只可能在首次圆满之后出现，修为回落不重新锁定。
+            return s.stageIndex > min || s.stageIndex == min
+                    && (!zone.path("requireFull").asBoolean() || full() || s.failures > 0);
+        }
         if ("HUNTING".equals(t.type)) {
             return s.stageIndex >= c.path("monsters").path(t.targetCode).path("minStageIndex").asInt();
         }
@@ -270,13 +286,18 @@ final class Rules {
 
     String reason(Target t) {
         if (!valid(t)) return "目标已下架";
-        if ("HUNTING".equals(t.type) && roundHunt()) {
-            if (!unlocked(t)) return "需达到斗师前期";
+        if (!unlocked(t)) {
+            return switch (t.type) {
+                case "SECRET" -> "需达到" + c.path("secrets").path(t.targetCode).path("requirement").asText();
+                case "HUNTING" -> "需达到斗师前期";
+                default -> "技能等级或配方尚未解锁";
+            };
+        }
+        if (usesHuntRound(t)) {
             var hunt = new Hunting(this);
             var round = same(t) ? s.activity.huntRound : hunt.plan(t.targetCode);
-            if (!hunt.available(round)) return "缺药停战：回血丹";
+            if (!hunt.available(round)) return "SECRET".equals(t.type) ? "缺药停探：回血丹" : "缺药停战：回血丹";
         }
-        if (!unlocked(t)) return "技能等级或配方尚未解锁";
         if (periodic(t)) {
             var def = recipe(t);
             if (equipped(def.path("skill").asText()) == null) return "缺少工具";
@@ -315,7 +336,7 @@ final class Rules {
         result.put("qualityPpm", Map.of());
         result.put("nextReward", "");
         result.put("effect", "");
-        if ("HUNTING".equals(t.type) && roundHunt()) new Hunting(this).preview(t, result, missing);
+        if (usesHuntRound(t)) new Hunting(this).preview(t, result, missing);
         if (periodic(t)) new Production(this, t).preview(result, missing);
         return result;
     }
@@ -336,10 +357,8 @@ final class Rules {
         }
         s.activity = a;
         segment(s.settledAtMs, s.settledAtMs);
-        if ("HUNTING".equals(a.type)) {
-            if (roundHunt()) a.huntRound = new Hunting(this).plan(a.targetCode);
-            else new Combat(this).tick(true);
-        }
+        if (usesHuntRound(a)) a.huntRound = new Hunting(this).plan(a.targetCode);
+        else if ("HUNTING".equals(a.type)) new Combat(this).tick(true);
     }
 
     void stop(String cause, boolean auto) {
@@ -407,7 +426,7 @@ final class Rules {
         if (a == null) return end;
         Fraction delay;
         switch (a.type) {
-            case "HUNTING" -> {
+            case "HUNTING", "SECRET" -> {
                 if (!roundHunt()) return new Combat(this).nextTime(end);
                 delay = Fraction.ONE.sub(a.progress).mul(a.huntRound.periodMs());
             }
@@ -436,7 +455,7 @@ final class Rules {
         while (s.activity != null && remaining.compareTo(Fraction.ZERO) > 0) {
             a = s.activity;
             count++;
-            if (a.type.equals("HUNTING")) {
+            if (a.type.equals("HUNTING") || a.type.equals("SECRET")) {
                 if (!roundHunt()) break;
                 var need = Fraction.ONE.sub(a.progress).mul(a.huntRound.periodMs());
                 if (remaining.compareTo(need) < 0) {

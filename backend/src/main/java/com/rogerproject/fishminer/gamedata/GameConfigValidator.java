@@ -56,7 +56,7 @@ final class GameConfigValidator {
         expand(recipes, reachable, Set.of());
         var breakthrough = object(root, "breakthrough");
         if (hasMasterRealm(root)) {
-            require(breakthrough.size() == 2, "突破目标数量");
+            require(breakthrough.size() == (secretVersion(root) ? 4 : 2), "突破目标数量");
             checkTarget(breakthrough, "斗者", "聚气散", Set.of("凝血草"), reachable);
             checkTarget(breakthrough, "斗师", "筑基丹", Set.of("聚灵草", "铁锭"), reachable);
         } else require(reachable.contains(breakthrough.path("item").asText()), "首破材料不可达");
@@ -84,6 +84,10 @@ final class GameConfigValidator {
                     "筑基丹不可达");
             probabilities(object(items, "筑基丹"), "value");
             reachable.add("筑基丹");
+            if (secretVersion(root)) {
+                expand(recipes, reachable, trainable);
+                checkSecrets(root, reachable);
+            }
         } else require(reachable.contains(breakthrough.path("pill").asText()), "辅助丹药不可达");
         for (var entry : recipes.properties()) {
             var recipe = entry.getValue();
@@ -96,8 +100,62 @@ final class GameConfigValidator {
         if (difficulty(root)) checkProduction(root);
     }
 
+    private static void checkSecrets(JsonNode root, Set<String> reachable) {
+        var zones = object(root, "secrets");
+        var items = root.path("items");
+        var targets = root.path("breakthrough");
+        var materials = new HashSet<String>();
+        var rewards = new HashSet<String>();
+        require(zones.size() == 9, "秘境层数");
+        for (var entry : zones.properties()) {
+            var zone = entry.getValue();
+            String layer = zone.path("layer").asText();
+            require(entry.getKey().equals(zone.path("area").asText() + "·" + layer)
+                    && !zone.path("enemy").asText().isBlank(), "秘境目标");
+            int stage = switch (layer) {
+                case "外围" -> 8;
+                case "内域" -> 9;
+                case "核心" -> 11;
+                default -> throw new IllegalStateException("秘境层级");
+            };
+            range(zone, "minStageIndex", stage, stage);
+            require(zone.path("requireFull").isBoolean() && zone.path("requireFull").asBoolean() == (stage != 9),
+                    "秘境开启");
+            positive(zone, "periodMs", "attack", "referenceAttack", "referenceHp", "minSupply");
+            range(zone, "minPeriodMs", 1, zone.path("periodMs").asInt());
+            if (stage != 9) {
+                String item = zone.path("material").asText();
+                String realm = stage == 8 ? "大斗师" : "斗灵";
+                require(materials.add(item) && items.has(item) && realm.equals(zone.path("targetRealm").asText())
+                        && targets.path(realm).path("inputs").has(item), "秘境必得材料");
+            } else require(!zone.has("material"), "内域不出破境材料");
+            if (stage != 8) {
+                String reward = zone.path("reward").asText();
+                var item = object(items, reward);
+                require(rewards.add(reward) && Set.of("attack", "defense", "maxHp").contains(
+                        item.path("temperStat").asText()), "淬体奖励");
+                positive(item, "limit", "value");
+                positive(zone, "pity");
+                range(zone, "chancePpm", 1, ONE);
+            } else require(!zone.has("reward"), "外围不出淬体物");
+        }
+        require(rewards.size() == 6 && materials.size() == 6, "秘境奖励数");
+        checkTarget(targets, "大斗师", "凝元丹", Set.of("赤炎精华", "玄岩精华", "青木精华"), materials);
+        checkTarget(targets, "斗灵", "融灵丹", Set.of("地火灵晶", "玄岩灵晶", "青木灵晶"), materials);
+        for (String realm : List.of("大斗师", "斗灵")) {
+            var target = targets.path(realm);
+            String pill = target.path("pill").asText();
+            require(reachable.contains(pill) && items.has(target.path("crystal").asText()), "破境物品");
+            probabilities(items.path(pill), "value");
+        }
+    }
+
+    private static boolean secretVersion(JsonNode root) {
+        return "test-v10".equals(root.path("version").asText());
+    }
+
     private static boolean difficulty(JsonNode root) {
-        return "test-v9".equals(root.path("version").asText());
+        return secretVersion(root) || "test-v9".equals(root.path("version").asText());
     }
 
     private static boolean plateau(JsonNode root) {
@@ -136,10 +194,10 @@ final class GameConfigValidator {
     private static void checkCharacter(JsonNode root) {
         if (hasMasterRealm(root) || Set.of("test-v4", "test-v5").contains(root.path("version").asText())) checkGrowth(root);
         var stages = root.path("stages");
-        require(stages.isArray() && stages.size() == (hasMasterRealm(root) ? 9 : 6), "阶段数量");
+        require(stages.isArray() && stages.size() == (secretVersion(root) ? 15 : hasMasterRealm(root) ? 9 : 6), "阶段数量");
         for (int i = 0; i < stages.size(); i++) {
             var stage = stages.get(i);
-            require(List.of("斗之气", "斗者", "斗师").get(i / 3).equals(stage.path("realm").asText())
+            require(List.of("斗之气", "斗者", "斗师", "大斗师", "斗灵").get(i / 3).equals(stage.path("realm").asText())
                     && List.of("前期", "中期", "后期").get(i % 3).equals(stage.path("stage").asText()), "阶段 " + i);
             positive(stage, "required", "rate", "maxHp", "maxQi", "attack", "defense");
         }

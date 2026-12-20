@@ -453,6 +453,7 @@ nav .ink-icon {
 nav .router-link-active .ink-icon {
   border-radius: 50%;
   background: var(--bg);
+  color: var(--ink);
 }
 aside .panel {
   padding: 16px;
@@ -898,6 +899,7 @@ details {
 @container (max-width: 710px) {
   .work-grid { grid-template-columns: minmax(0, 1fr); }
   .work-grid > :last-child { grid-row: 1; }
+  .work-grid.forge-grid > :last-child { grid-row: auto; }
 }
 @media (max-width: 767px) {
   main:has(.work-actions) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }

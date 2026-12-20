@@ -50,7 +50,12 @@ final class Operations {
         long n = quantity(args);
         if (st.slot != null) throw rejected("不能直接使用已装备物品");
         var item = r.item(st.itemCode);
-        if ("悟道果".equals(st.itemCode) && r.c.has("artXp")) {
+        if (item.has("temperStat")) {
+            int used = s.temperUses.getOrDefault(st.itemCode, 0);
+            if (n > item.path("limit").asInt() - used) throw rejected("超过该淬体物终身使用上限");
+            r.remove(st, n);
+            s.temperUses.put(st.itemCode, used + (int)n);
+        } else if ("悟道果".equals(st.itemCode) && r.c.has("artXp")) {
             var balance = s.studyBoostMs.add(new Fraction(item.path("durationMs").asLong()).mul(n));
             if (balance.compareTo(new Fraction(Long.MAX_VALUE)) > 0) throw invalid();
             r.remove(st, n);
@@ -111,6 +116,32 @@ final class Operations {
         throw new IllegalStateException("未知装备品质");
     }
 
+    Map<String,String> dismantle(Iterable<JsonNode> items, boolean preview) {
+        String refund = r.c.has("enhancements") ? "炼器精华" : "铁矿石";
+        long capacity = Long.MAX_VALUE - r.owned(refund);
+        long amount = 0;
+        Map<Stack,Long> selected = new LinkedHashMap<>();
+        for (JsonNode item : items) {
+            Stack st = stack(item);
+            long n = quantity(item);
+            if (selected.putIfAbsent(st, n) != null) throw invalid();
+            if (st.slot != null || !"装备".equals(r.item(st.itemCode).path("category").asText()) || st.quantity < n)
+                throw rejected("仅能分解足量的未穿戴战斗装备");
+            long unit = r.c.path("qualities").get(qualityIndex(st)).path("essence").asLong(1);
+            if (n > (capacity - amount) / unit) throw rejected("分解返还数量超出上限");
+            amount += unit * n;
+        }
+        if (selected.isEmpty()) throw invalid();
+        // 业务拒绝会保留本次结算收益，须在整批复核完成后才能修改库存。
+        if (!preview) {
+            selected.forEach(r::remove);
+            r.give(refund, amount, 0, false);
+            r.clamp();
+            r.checkEnd();
+        }
+        return Map.of(refund, Long.toString(amount));
+    }
+
     Map<String,Object> gear(JsonNode args, String action, boolean preview) {
         Stack st = stack(args);
         JsonNode def = r.item(st.itemCode);
@@ -126,33 +157,22 @@ final class Operations {
         boolean equip = action.equals("EQUIP");
         if (!dismantle && !equip && !action.equals("UNEQUIP")) throw invalid();
         if (!preview && !dismantle && !slot.equals(args.path("slot").asText())) throw invalid();
-        long n = dismantle ? quantity(args) : 1;
         Stack old = r.equipped(slot);
-        String refund = r.c.has("enhancements") ? "炼器精华" : "铁矿石";
-        long amount = 0;
-        if (dismantle) {
-            if (st.slot != null || !"装备".equals(category) || st.quantity < n) throw rejected("仅能分解足量的未穿戴战斗装备");
-            long unit = r.c.path("qualities").get(qualityIndex(st)).path("essence").asLong(1);
-            if (n > (Long.MAX_VALUE - r.owned(refund)) / unit) throw rejected("分解返还数量超出上限");
-            amount = unit * n;
-        } else if (equip) {
+        if (equip) {
             if (st.slot != null) throw rejected("已穿戴此装备");
             if (category.equals("工具") && s.skills.getOrDefault(slot, new Progress()).level < def.path("level").asInt())
                 throw rejected("技能等级不足");
             if (category.equals("装备") && s.stageIndex / 3 + 1 < def.path("tier").asInt())
                 throw rejected("境界不足");
-        } else if (old != st) throw rejected("穿戴状态已变");
+        } else if (!dismantle && old != st) throw rejected("穿戴状态已变");
         Map<String,Object> result = new LinkedHashMap<>();
         result.put("stackId", st.stackId);
         result.put("slot", slot);
         result.put("before", r.attributes());
         result.put("after", dismantle ? r.attributes() : r.attributes(old, equip ? st : null));
-        result.put("returns", dismantle ? Map.of(refund, Long.toString(amount)) : Map.of());
-        if (preview) return result;
-        if (dismantle) {
-            r.remove(st, n);
-            r.give(refund, amount, 0, false);
-        } else if (equip) {
+        result.put("returns", dismantle ? dismantle(List.of(args), preview) : Map.of());
+        if (preview || dismantle) return result;
+        if (equip) {
             Stack wear = new Stack();
             wear.itemCode = st.itemCode;
             wear.variantKey = st.variantKey;
@@ -283,7 +303,10 @@ final class Operations {
         String pill = preview ? args.path("pillCode").asText(null) : s.attempt.pillCode;
         if (pill != null && !config.path("pill").asText().equals(pill)) throw invalid();
         Map<String,Long> inputs = new LinkedHashMap<>();
-        if (config.has("item")) inputs.put(config.path("item").asText(), config.path("quantity").asLong());
+        String crystal = config.path("crystal").textValue();
+        boolean formed = crystal != null && r.owned(crystal) > 0;
+        if (formed) inputs.put(crystal, 1L);
+        else if (config.has("item")) inputs.put(config.path("item").asText(), config.path("quantity").asLong());
         else config.path("inputs").properties().forEach(e -> inputs.put(e.getKey(), e.getValue().asLong()));
         List<Map<String,String>> materials = new ArrayList<>();
         inputs.forEach((item, count) -> materials.add(r.material(item, count)));
@@ -320,6 +343,7 @@ final class Operations {
             out.put("pillPpm", bonus);
             out.put("loss", Long.toString(loss));
             out.put("requiredCultivation", Long.toString(required));
+            if (crystal != null) out.put("crystal", crystal);
             out.put("materials", materials);
             out.put("missing", missing);
             out.put("available", reason.isEmpty());
@@ -328,7 +352,9 @@ final class Operations {
         }
         if (s.attempt == null) throw changed();
         boolean success = probability >= PPM || r.draw.roll(s.attempt.seed, 1, "breakthrough") < probability;
-        inputs.forEach((item, count) -> r.remove(r.stack(item, ""), count));
+        // 仅有效确认时凝聚。重试优先复用已返还的成品，避免重复扣除三处原料。
+        if (success || !formed) inputs.forEach((item, count) -> r.remove(r.stack(item, ""), count));
+        if (!success && crystal != null && !formed) r.give(crystal, 1, 0, false);
         if (pill != null) r.remove(r.stack(pill, ""), 1);
         Fraction restored = s.reserve;
         if (success) {
@@ -349,6 +375,7 @@ final class Operations {
         result.put("loss", success ? "0" : Long.toString(loss));
         result.put("restored", restored.decimal());
         result.put("nextSuccessPpm", success ? 0 : Math.min(PPM, base + s.failures * step));
+        if (crystal != null) result.put("crystal", crystal);
         result.put("materials", materials);
         s.attempt.result = result;
         archive("DONE");

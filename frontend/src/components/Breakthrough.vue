@@ -12,6 +12,8 @@ const masterOpen = computed(() => s.value.availableActivities.some((t) => t.targ
 const target = computed(() => {
   if (s.value.realm === '斗之气') return { realm: '斗者', pill: '聚气散' }
   if (s.value.realm === '斗者' && masterOpen.value) return { realm: '斗师', pill: '筑基丹' }
+  if (s.value.tempering && s.value.realm === '斗师') return { realm: '大斗师', pill: '凝元丹' }
+  if (s.value.tempering && s.value.realm === '大斗师') return { realm: '斗灵', pill: '融灵丹' }
   return null
 })
 const pill = ref(false)
@@ -46,11 +48,15 @@ async function submit(confirm: boolean) {
       <p v-if="!result.success">
         损失修为 {{ result.loss }}，储备补入 {{ result.restored }}，下次不使用丹药的成功率
         {{ percent(result.nextSuccessPpm) }}。
+        <template v-if="result.crystal">{{ result.crystal }}已保留，重试无需重新收集材料。</template>
       </p>
     </div>
     <p v-if="!target">当前版本开放至{{ s.realm }}后期。修为和储备满后修炼自动结束。</p>
     <template v-else>
       <p>小境界自动晋升。突破{{ target.realm }}需手动确认。已连续失败 {{ s.failures }} 次。</p>
+      <p v-if="s.tempering && ['斗师', '大斗师'].includes(s.realm)">
+        <RouterLink to="/secret">查看秘境材料进度 →</RouterLink>
+      </p>
       <label class="check"
         ><input type="checkbox" v-model="pill" :disabled="game.locked" @change="preview" />使用{{ target.pill }}（持有
         {{ owned(s.inventory, target.pill) }}）</label
@@ -65,6 +71,7 @@ async function submit(confirm: boolean) {
           {{ percent(plan.pityPpm) }}
         </p>
         <p>所需修为 {{ plan.requiredCultivation }} · 失败损失 {{ plan.loss }}</p>
+        <p v-if="plan.crystal">确认时优先使用已有{{ plan.crystal }}，否则自动用三种材料凝聚。失败保留{{ plan.crystal }}，所选丹药照常消耗。</p>
         <p v-for="m in plan.materials" :key="m.itemCode">
           <InkIcon :code="m.itemCode" />{{ m.itemCode }} {{ m.owned }} / {{ m.required }}
           <span class="danger" v-if="Number(m.shortage)">缺少 {{ m.shortage }}</span>
