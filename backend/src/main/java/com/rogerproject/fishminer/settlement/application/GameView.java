@@ -102,6 +102,9 @@ final class GameView {
             "periodMs", definition.path("periodMs").asLong(), "quantity", definition.path("quantity").asInt(),
             "inputs", definition.has("inputs") ? definition.get("inputs") : Map.of(),
             "rareItem", definition.path("rareItem").textValue(), "unlocked", unlocked);
+        if ("GATHERING".equals(type) || "CRAFTING".equals(type)) {
+            option.putAll(engine.productionSummary(state, new GameState.Target(type, key)));
+        }
         if (definition.has("minStageIndex")) {
             int min = definition.path("minStageIndex").asInt();
             option.put("minStageIndex", min);

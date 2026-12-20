@@ -206,6 +206,10 @@ public final class GameEngine {
         return s.catchupTargetAtMs == null;
     }
 
+    public Map<String,Object> productionSummary(GameState state, Target target) {
+        return new Production(rules(state), target).summary();
+    }
+
     public Map<String,Object> execute(GameState s, String action, JsonNode args) {
         Rules r = rules(s);
         if (action.equals("activities/preview")) return r.preview(r.target(args));

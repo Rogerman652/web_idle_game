@@ -1,0 +1,36 @@
+import type { Option, Snapshot } from './types'
+import { same } from './format'
+
+const descriptions: Record<string, string> = {
+  凝血草: '炼制回血丹等丹药，也是突破斗者的必备药材。',
+  聚灵草: '用于炼丹和突破斗师。',
+  铁矿石: '在加工台熔炼成铁锭，供炼器使用。',
+  铁锭: '用于打造战斗装备与二阶工具，也用于突破斗师。',
+  精制兽皮: '由魔兽皮加工而成，可用于学习功法。',
+  铁剑: '穿戴后提高攻击，缩短狩猎耗时。',
+  铁甲: '穿戴后提高防御，降低狩猎补给消耗。',
+  狼牙坠: '穿戴后提高生命上限。',
+  灰狼: '狩猎获取魔兽皮和魔核，累计战绩可解锁功法。',
+  通灵猿: '狩猎获取药草和悟道果，使用悟道果可加快参悟。',
+  噬铁兽: '狩猎获取铁矿石、铁锭和装备，为炼器备料。',
+}
+export function introduction(item: Option) {
+  return descriptions[item.targetCode ?? ''] || item.effect || '查看条件与收益'
+}
+export function requirement(item: Option) {
+  if (item.type === 'HUNTING') return item.minStageIndex ? '斗师前期' : '建角开放'
+  return item.skill ? item.skill + ' Lv.' + item.level : '已学习'
+}
+export function status(s: Snapshot, item: Option) {
+  if (same(item, s.activity)) return '进行中'
+  if (!item.unlocked) return '未解锁'
+  if (item.maxRounds === '0') return '材料不足'
+  if (item.skill && !s.inventory.some(i => i.slot === item.skill)) return '缺少工具'
+  return item.type === 'CRAFTING' ? '可制作' : '已解锁'
+}
+export function sourceOf(s: Snapshot, code: string) {
+  return s.availableActivities.find(t => t.targetCode === code || t.rareItem === code)
+    ?? s.availableActivities.find(t => t.type === 'HUNTING' &&
+      (code === '悟道果' ? t.targetCode === '通灵猿' : t.targetCode === '灰狼' && code in s.monster.drops))
+}
+export const seconds = (ms: number) => Number((ms / 1000).toFixed(3)) + ' 秒'

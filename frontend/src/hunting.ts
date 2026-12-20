@@ -7,7 +7,7 @@ export const rounded = (value: number) => Number(value.toFixed(2))
 
 export function elapsed(s: HuntState, now: number) {
   const a = s.activity
-  if (!a?.huntRound) return 0
+  if (!a?.periodMs) return 0
   return Math.min(a.periodMs, Math.round(a.periodMs * a.progressPpm / 1e6) + Math.max(0, now - s.settledAtMs))
 }
 

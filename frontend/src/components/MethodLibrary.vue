@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { useGame } from '../store'
 import { label, percent, duration } from '../format'
 import { huntComparison } from '../hunting'
+import { sourceOf } from '../activities'
+import GainList from './GainList.vue'
 import { link } from '../navigation'
 import type { Art, Method, Attributes, Preview } from '../types'
 import GamePanel from './GamePanel.vue'
@@ -17,6 +19,7 @@ const route = useRoute()
 const s = computed(() => game.saved!)
 const catalog = computed(() => s.value.methodCatalog!)
 const tabs = ['我的功法', '功法阁', '我的斗技']
+const detail = computed(() => typeof route.query.target === 'string' ? route.query.target : '')
 const tab = ref(tabs[0])
 const element = ref('全部')
 const status = ref('全部')
@@ -40,6 +43,7 @@ function inheritanceText(method: Method) {
 }
 const visible = computed(() => {
   const list = Object.entries(catalog.value)
+  if (detail.value) return list.filter(([name]) => name === detail.value)
   if (tab.value === '功法阁') {
     return list.filter(([, m]) => status.value === '全部' ||
       (status.value === '已学习' && m.learned) || (status.value === '可解锁' && m.available) ||
@@ -50,8 +54,9 @@ const visible = computed(() => {
     .sort(([a], [b]) => Number(b === first) - Number(a === first))
 })
 watch(() => route.query.target, (code) => {
-  tab.value = code === s.value.equippedSkill ? '我的斗技' : '我的功法'
-  element.value = '全部'
+  choice.value = undefined
+  if (code === s.value.equippedSkill) tab.value = '我的斗技'
+  else if (code && (!catalog.value[String(code)]?.learned || tab.value === '我的斗技')) tab.value = '功法阁'
 }, { immediate: true })
 
 function bonusText(key: string, value: number) {
@@ -59,8 +64,7 @@ function bonusText(key: string, value: number) {
     ? value / 10000 + ' 个百分点' : percent(value)
 }
 function source(code: string) {
-  return s.value.availableActivities.find(t =>
-    t.targetCode === code || (t.type === 'HUNTING' && code in s.value.monster.drops))
+  return sourceOf(s.value, code)
 }
 function attributeRows(a: Attributes, art: Method['skill']) {
   return {
@@ -132,12 +136,13 @@ async function confirm() {
 
 <template>
   <GamePanel title="功法与斗技">
-    <div class="tabs library-tabs">
+    <RouterLink v-if="detail" class="back-link" :to="{ name: 'study' }">← 返回功法与斗技</RouterLink>
+    <div v-else class="tabs library-tabs">
       <button v-for="name in tabs" :key="name" :aria-pressed="tab === name" @click="tab = name">
         {{ name }}
       </button>
     </div>
-    <div class="split summary">
+    <div class="split method-summary">
       <strong>主修 · {{ s.equippedMethod }} Lv.{{ s.arts[s.equippedMethod].level }}</strong>
       <span>已学功法 {{ count }} / {{ Object.keys(catalog).length }}</span>
     </div>
@@ -145,20 +150,30 @@ async function confirm() {
       参悟 {{ s.studyXpPerMinute }} 经验 / 分钟 · 悟道果剩余 {{ duration(Number(s.studyBoostMs)) }}，仅参悟时消耗。
       <span v-if="s.activity?.huntRound?.methodCode">本轮实战经验归 {{ s.activity.huntRound.methodCode }}、{{ s.activity.huntRound.skillCode }}。</span>
     </p>
-    <p v-if="tab !== '功法阁'">
+    <p v-if="detail && (detail === s.equippedSkill || catalog[detail]?.learned)">
       参悟占用挂机位置，只提升所选目标熟练度。
-      <template v-if="s.activity">切换后放弃未完成轮次，已入账收益保留。</template>
+      <template v-if="s.activity && !studying(detail)">切换后放弃未完成轮次，已入账收益保留。</template>
       自然结束后 · {{ s.defaultActivity ? label(s.defaultActivity) : '空闲' }}。
     </p>
-    <article v-if="tab === '我的斗技'" class="manual">
+    <div v-if="!detail && tab === '我的斗技'" class="choices">
+      <RouterLink class="choice" :to="link({ type: 'STUDY', targetCode: s.equippedSkill })">
+        <h3>{{ s.equippedSkill }} · 黄阶低级</h3>
+        <p>{{ s.hunt ? '常驻狩猎倍率' : '攻击倍率' }} {{ percent(skill.effectPpm) }}</p>
+        <ProgressBar v-if="skill.requiredXp !== '0'" :title="'熟练度 Lv.' + skill.level" :value="skill.xp" :max="skill.requiredXp" />
+        <div class="split choice-foot"><b>{{ studying(s.equippedSkill) ? '参悟中' : skill.requiredXp === '0' ? '已满级' : '已学习' }}</b>查看详情 →</div>
+      </RouterLink>
+    </div>
+    <article v-else-if="detail === s.equippedSkill" class="manual">
       <h3>{{ s.equippedSkill }} · 黄阶低级</h3>
       <p v-if="skill.requiredXp === '0'">熟练度 Lv.{{ skill.level }} · 已满级</p>
       <ProgressBar v-else :title="'熟练度 Lv.' + skill.level" :value="skill.xp" :max="skill.requiredXp" />
       <p>{{ s.hunt ? '常驻狩猎倍率' : '攻击倍率' }} {{ percent(skill.effectPpm) }}<span v-if="skill.requiredXp !== '0'"> → {{ percent(skill.nextEffectPpm) }}</span></p>
-      <p v-if="s.hunt">狩猎时持续生效，无需消耗斗气。</p>
+      <p v-if="s.hunt">熟练度升级提高狩猎倍率，缩短单只耗时。狩猎时持续生效，无需消耗斗气。</p>
       <p v-else>斗气消耗 {{ skill.cost }} · 冷却 {{ skill.cooldownMs / 1000 }} 秒</p>
-      <GameButton primary :disabled="game.locked || studying(s.equippedSkill) || skill.requiredXp === '0'"
-        @click="study(s.equippedSkill)">{{ studyLabel(s.equippedSkill, skill) }}</GameButton>
+      <div v-if="!studying(s.equippedSkill)" class="work-actions">
+        <GameButton primary :disabled="game.locked || skill.requiredXp === '0'"
+          @click="study(s.equippedSkill)">{{ studyLabel(s.equippedSkill, skill) }}</GameButton>
+      </div>
     </article>
     <template v-else>
       <section v-if="s.insights" class="insights" aria-label="永久感悟">
@@ -170,16 +185,33 @@ async function confirm() {
         </template>
       </section>
       <p v-if="s.attributes.growth">主修达到 Lv.3、5、7、10 时，平台期额外加成上限依次提升至 5%、10%、15%、20%。</p>
-      <div v-if="tab === '功法阁'" class="chips filters">
-        <button v-for="key in ['全部', '可解锁', '已学习', '未解锁']" :key="key"
-          :aria-pressed="status === key" @click="status = key">{{ key }}</button>
-      </div>
-      <div v-else class="chips filters">
-        <button v-for="key in elements" :key="key" :aria-pressed="element === key"
-          @click="element = key">{{ key === '无' ? '无属性' : key }}</button>
-      </div>
+      <template v-if="!detail">
+        <div v-if="tab === '功法阁'" class="chips filters">
+          <button v-for="key in ['全部', '可解锁', '已学习', '未解锁']" :key="key"
+            :aria-pressed="status === key" @click="status = key">{{ key }}</button>
+        </div>
+        <div v-else class="chips filters">
+          <button v-for="key in elements" :key="key" :aria-pressed="element === key"
+            @click="element = key">{{ key === '无' ? '无属性' : key }}</button>
+        </div>
+        <div class="choices">
+          <RouterLink v-for="[name, m] in visible" :key="name" class="choice" :class="{ running: studying(name), sealed: !m.learned && !m.available }"
+            :to="link({ type: 'STUDY', targetCode: name })">
+            <h3><span class="seal">{{ m.element }}</span>{{ name }}</h3>
+            <small>{{ m.grade }} · {{ m.style }} · {{ m.stage }}</small>
+            <p>{{ m.passive }}</p>
+            <ProgressBar v-if="m.learned && s.arts[name].requiredXp !== '0'" :title="'熟练度 Lv.' + s.arts[name].level"
+              :value="s.arts[name].xp" :max="s.arts[name].requiredXp" />
+            <small v-if="m.insight?.active" class="accent">感悟已生效</small>
+            <div class="split choice-foot">
+              <b>{{ studying(name) ? '参悟中' : name === s.equippedMethod ? '主修' : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}</b>
+              查看详情 →
+            </div>
+          </RouterLink>
+        </div>
+      </template>
       <p v-if="!visible.length">暂无符合条件的功法。</p>
-      <div class="manuals">
+      <div v-else-if="detail" class="manuals">
         <article v-for="[name, m] in visible" :key="name" class="manual" :class="{ equipped: name === s.equippedMethod }">
           <div class="split">
             <h3><span class="seal">{{ m.element }}</span>{{ name }}</h3>
@@ -223,13 +255,20 @@ async function confirm() {
             <GameButton :primary="m.available" :disabled="game.locked || !m.available"
               @click="choice = { name, action: 'learn' }">{{ m.available ? '学习功法' : '条件不足' }}</GameButton>
           </template>
-          <div v-else class="chips">
+          <div v-else :class="studying(name) ? 'chips' : 'work-actions'">
             <GameButton v-if="name !== s.equippedMethod" :disabled="game.locked"
               @click="choice = { name, action: 'equip' }">装备</GameButton>
-            <GameButton primary :disabled="game.locked || studying(name) || s.arts[name].requiredXp === '0'"
+            <GameButton v-if="!studying(name)" primary :disabled="game.locked || studying(name) || s.arts[name].requiredXp === '0'"
               @click="study(name)">{{ studyLabel(name, s.arts[name]) }}</GameButton>
           </div>
         </article>
+      </div>
+    </template>
+    <template v-if="detail && studying(detail) && s.activity">
+      <h3>本次参悟 · 已入账</h3>
+      <GainList :gains="s.activity.gains" />
+      <div class="work-actions">
+        <GameButton danger :disabled="game.locked" @click="game.act('/activities/stop', { activityId: s.activity.activityId })">停止参悟</GameButton>
       </div>
     </template>
     <Modal v-if="choice && selected" :title="(choice.action === 'learn' ? '学习' : '主修') + choice.name"
@@ -275,7 +314,7 @@ async function confirm() {
 
 <style scoped>
 .library-tabs button { padding: 8px 2px; font-size: clamp(15px, 2vw, 19px); }
-.summary { margin: 16px 0 8px; color: var(--accent); }
+.method-summary { margin: 16px 0 8px; color: var(--accent); }
 .insights { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-block: 12px; padding-block: 10px; border-block: 1px solid var(--border); }
 .insights strong, .inheritance { color: var(--accent); }
 .filters { margin-block: 14px; }

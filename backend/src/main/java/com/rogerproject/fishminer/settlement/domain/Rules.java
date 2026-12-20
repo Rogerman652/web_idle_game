@@ -61,6 +61,10 @@ final class Rules {
         if (st.quantity == 0) s.inventory.remove(st);
     }
 
+    long qualityValue(JsonNode def, JsonNode quality) {
+        return def.path("value").asLong() * quality.path("multiplierPpm").asLong() / PPM;
+    }
+
     Stack createStack(String itemCode, int quality) {
         var def = item(itemCode);
         var newStack = new Stack();
@@ -69,7 +73,7 @@ final class Rules {
             var q = c.path("qualities").get(quality);
             newStack.quality = q.path("name").asText();
             newStack.stat = def.path("stat").asText();
-            newStack.value = def.path("value").asLong() * q.path("multiplierPpm").asLong() / PPM;
+            newStack.value = qualityValue(def, q);
             newStack.variantKey = def.path("tier").asInt() + ":" + newStack.quality + ":" + newStack.stat + ":" + newStack.value;
         }
         return newStack;

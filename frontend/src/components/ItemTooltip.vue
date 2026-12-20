@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useGame } from '../store'
 import type { Item } from '../types'
+import { sourceOf } from '../activities'
 import { link } from '../navigation'
 import { duration, percent } from '../format'
 import InkIcon from './InkIcon.vue'
@@ -14,15 +15,7 @@ const stats: Record<string, string> = {
 const props = defineProps<{ item: Item }>()
 const s = computed(() => useGame().saved!)
 const growth = computed(() => s.value.attributes.growth)
-const source = computed(() =>
-  s.value.availableActivities.find(
-    (t) =>
-      (t.targetCode === '通灵猿' && props.item.itemCode === '悟道果') ||
-      t.targetCode === props.item.itemCode ||
-      t.rareItem === props.item.itemCode ||
-      (t.type === 'HUNTING' && props.item.itemCode in s.value.monster.drops),
-  ),
-)
+const source = computed(() => sourceOf(s.value, props.item.itemCode))
 const purposes = computed(() => s.value.availableActivities.filter((t) => t.inputs[props.item.itemCode]))
 </script>
 <template>

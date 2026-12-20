@@ -54,6 +54,7 @@ it('compares both methods on the requested monster', async () => {
   query.mockResolvedValue({ hunt, targetCode: '噬铁兽', available: true, methodHunts: {
     御风诀: { ...hunt, periodMs: 36000, extraHidePpm: 500000 },
   } })
+  route.query.target = '御风诀'
   const view = mount(MethodLibrary, { global })
   await view.findAll('button').find(b => b.text() === '装备')!.trigger('click')
   await flushPromises()

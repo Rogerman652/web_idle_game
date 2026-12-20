@@ -36,6 +36,24 @@ class ForgeTest {
         return r.equipped(args.path("slot").asText());
     }
 
+    @Test void cardsAndDetailsUseTheSameBonusesWithoutSpendingMaterials() {
+        give("铁锭", 0, 5);
+        state.mastery.computeIfAbsent("铁剑", key -> new GameState.Progress()).level = 75;
+        var card = engine.productionSummary(state, new GameState.Target("CRAFTING", "铁剑"));
+        var target = JSON.createObjectNode().put("type", "CRAFTING").put("targetCode", "铁剑");
+        var detail = JSON.valueToTree(engine.execute(state, "activities/preview", target));
+        assertEquals("2", card.get("maxRounds"));
+        assertEquals(52174L, card.get("actualPeriodMs"));
+        assertEquals(card.get("actualPeriodMs"), detail.path("periodMs").asLong());
+        assertEquals(150000, detail.path("masterySpeedPpm").asInt());
+        assertEquals(6, detail.path("masteryRewards").size());
+        assertEquals(90, detail.at("/masteryRewards/4/level").asInt());
+        assertEquals(12, detail.at("/qualityDetails/传说/value").asInt());
+        assertEquals(100, detail.at("/qualityDetails/传说/essence").asInt());
+        assertEquals(5, r.owned("铁锭"));
+        assertNull(state.activity);
+    }
+
     @Test void allRecipesSpendTwoBarsAndEarnSeparateMastery() {
         give("铁锭", 0, 6);
         for (var code : List.of("铁剑", "铁甲", "狼牙坠")) {

@@ -1,0 +1,89 @@
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { expect, it, vi } from 'vitest'
+import Activity from '../src/pages/Activity.vue'
+import { useGame } from '../src/store'
+import type { Snapshot } from '../src/types'
+
+async function setup() {
+  setActivePinia(createPinia())
+  const game = useGame()
+  const sword = { type: 'CRAFTING', targetCode: '铁剑', skill: '炼器', periodMs: 60000, actualPeriodMs: 57143,
+    level: 1, category: '装备', slot: '武器', inputs: { 铁锭: 2 }, unlocked: true, maxRounds: '4', successPpm: 1000000 }
+  const level = { level: 25, xp: '3', requiredXp: '630' }
+  game.saved = {
+    availableActivities: [sword, { ...sword, targetCode: '铁甲', slot: '护甲', unlocked: false },
+      { ...sword, targetCode: '铁锭', skill: '材料加工', inputs: { 铁矿石: 3 }, category: '材料' }],
+    skills: { 炼器: level }, masteries: { 铁剑: level }, arts: {}, attributes: {}, settledAtMs: 1000,
+    inventory: [
+      { itemCode: '铁剑', quantity: '1', quality: '普通', slot: '武器' },
+      { itemCode: '铁剑', quantity: '3', quality: '普通' },
+      { itemCode: '铁锭', quantity: '8' },
+      { itemCode: '炼器炉', name: '炼器炉', category: '工具', slot: '炼器', speedPpm: 0 },
+    ],
+    activity: { ...sword, activityId: 'original', roundNo: '4', progressPpm: 500000, periodMs: 57143, gains: { 铁剑熟练度: '20', 节省轮次: '2' } },
+  } as unknown as Snapshot
+  const query = vi.spyOn(game, 'query').mockResolvedValue({
+    periodMs: 57143, successPpm: 1000000, available: true, maxRounds: '4', baseQuantity: 1,
+    savingPpm: 50000, qualityPpm: { 普通: 650000 }, qualityDetails: { 普通: { value: 5, essence: 1 } },
+    masteryRewards: [{ level: 25, effect: '节省率提高' }, { level: 50, effect: '稀有品质概率提高' }],
+  })
+  const act = vi.spyOn(game, 'act').mockResolvedValue(undefined)
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/crafting', name: 'crafting', component: Activity }, { path: '/inventory', component: Activity },
+  ] })
+  await router.push('/crafting')
+  const view = mount(Activity, { props: { now: 2000, type: 'CRAFTING' }, global: { plugins: [router] } })
+  return { game, query, act, view, router }
+}
+
+it('only navigates on selection, separates worn stock, displays real progress and stops the right instance', async () => {
+  const { view, query, act, game, router } = await setup()
+  expect(query).not.toHaveBeenCalled()
+  expect(view.find('.work-actions').exists()).toBe(false)
+  await view.get('.choice').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.query.target).toBe('铁剑')
+  expect(view.find('.choices').exists()).toBe(false)
+  expect(view.text()).toContain('背包持有 3 件')
+  expect(view.text()).toContain('已穿戴 1 件')
+  expect(view.get('.next').text()).toContain('稀有品质概率提高')
+  expect(view.text()).toContain('57.143 秒')
+  expect(view.text()).toContain('预计剩余 27.6 秒')
+  expect(view.text()).toContain('本次已结算 4 轮')
+  expect(view.text()).toContain('已节省铁锭4')
+  await view.setProps({ now: 62000 })
+  expect(view.text()).toContain('等待结算')
+  await view.get('.back-link').trigger('click')
+  await flushPromises()
+  expect(view.find('.choices').exists()).toBe(true)
+  expect(game.saved?.activity?.activityId).toBe('original')
+  expect(act).not.toHaveBeenCalled()
+  await router.push('/crafting?target=铁剑')
+  await flushPromises()
+  await view.get('.work-actions button').trigger('click')
+  expect(act).toHaveBeenCalledWith('/activities/stop', { activityId: 'original' })
+  view.unmount()
+})
+
+it('keeps browsing read-only for locked, invalid and material targets and retains the original on failed switch', async () => {
+  const { view, query, act, game, router } = await setup()
+  query.mockResolvedValueOnce({ available: false, reason: '未解锁', missing: [{ itemCode: '铁锭', shortage: '2' }] })
+  await router.push('/crafting?target=铁甲')
+  await flushPromises()
+  expect(view.get('.work-actions button').attributes('disabled')).toBeDefined()
+  expect(view.text()).toContain('铁锭 还缺 2')
+  expect(view.text()).not.toContain('本次已结算')
+  await view.get('.work-block a[href*="target"]').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.query.target).toBe('铁锭')
+  expect(act).not.toHaveBeenCalled()
+  await view.get('.work-actions button').trigger('click')
+  expect(act).toHaveBeenCalledWith('/activities/start', { type: 'CRAFTING', targetCode: '铁锭' })
+  expect(game.saved?.activity?.activityId).toBe('original')
+  await router.push('/crafting?target=失效目标')
+  expect(view.text()).toContain('已不可用')
+  expect(view.find('.work-actions').exists()).toBe(false)
+  view.unmount()
+})

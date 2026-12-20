@@ -2,6 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useGame } from '../store'
+import ActivitySelection from './ActivitySelection.vue'
+import ProductionInfo from '../components/ProductionInfo.vue'
+import GainList from '../components/GainList.vue'
+import { introduction, requirement, seconds, sourceOf } from '../activities'
+import { elapsed } from '../hunting'
 import { link } from '../navigation'
 import type { ActivityType, Preview } from '../types'
 import { names, target, label, percent, owned, same } from '../format'
@@ -21,83 +26,71 @@ const s = computed(() => game.saved!)
 const a = computed(() => s.value.attributes)
 const library = computed(() => props.type === 'STUDY' && !!s.value.methodCatalog?.[s.value.equippedMethod])
 const items = computed(() => s.value.availableActivities.filter((t) => t.type === props.type))
-const selected = computed(
-  () => items.value.find((t) => t.targetCode === route.query.target) ?? items.value[0],
-)
-const skill = computed(() => s.value.skills[selected.value?.skill])
-const mastery = computed(() => s.value.masteries[selected.value?.targetCode ?? ''])
+const group = ref('')
+const category = ref('全部')
+const selection = computed(() => props.type !== 'CULTIVATION' && route.query.target == null)
+const selected = computed(() => items.value.find(t =>
+  props.type === 'CULTIVATION' || t.targetCode === route.query.target))
+const production = computed(() => props.type === 'CRAFTING' || props.type === 'GATHERING')
 const art = computed(() => s.value.arts[selected.value?.targetCode ?? ''])
-const active = computed(() => !!selected.value && same(selected.value, s.value.activity))
-const groups = computed(() => [...new Set(items.value.map((t) => t.skill))])
-const tool = computed(() =>
-  s.value.inventory.find((i) => i.category === '工具' && i.slot === selected.value?.skill),
-)
-const source = (code: string) =>
-  s.value.availableActivities.find(
-    (t) => t.targetCode === code || (code === '魔兽皮' && t.type === 'HUNTING'),
-  )
+const active = computed(() => selected.value && same(selected.value, s.value.activity) ? s.value.activity : null)
+const tool = computed(() => s.value.inventory.find(i => i.category === '工具' && i.slot === selected.value?.skill))
+const source = (code: string) => sourceOf(s.value, code)
 const preview = ref<Preview>()
+const failed = ref(false)
+const retry = ref(0)
 const hunt = computed(() => selected.value?.minStageIndex == null ? s.value.hunt : preview.value?.hunt)
-let attempt = 0
+const savedMaterials = computed(() => {
+  const saved = active.value?.gains?.['节省轮次']
+  if (!saved || !selected.value) return []
+  return Object.entries(selected.value.inputs).map(([code, n]) => ({
+    code, quantity: (BigInt(saved) * BigInt(n)).toString(),
+  }))
+})
+const round = computed(() => elapsed(s.value, props.now))
+const quantity = computed(() => preview.value?.baseQuantity ?? selected.value?.quantity ?? 0)
 watch(
-  () => [selected.value?.targetCode, s.value.stateVersion],
-  async ([code], previous) => {
-    const old = previous?.[0]
-    const token = ++attempt
-    if (code !== old) preview.value = undefined
+  [() => selected.value?.targetCode, () => s.value.stateVersion, retry],
+  async ([code], previous, onCleanup) => {
+    let stale = false
+    onCleanup(() => { stale = true })
+    if (code !== previous?.[0]) preview.value = undefined
+    failed.value = false
     if (library.value || !selected.value) return
     const data = await game.query<Preview>('/activities/preview', target(selected.value))
-    if (token === attempt) preview.value = data
+    if (!stale) {
+      preview.value = data
+      failed.value = !data
+    }
   },
   { immediate: true },
 )
-const action = computed(() => {
-  if (active.value) return '进行中'
-  if (s.value.activity) return props.type === 'CRAFTING' ? '切换到此配方' : '切换到' + label(selected.value)
-  return '开始' + (props.type === 'CRAFTING' ? '制作' : names[props.type])
+const verb = computed(() => {
+  if (props.type !== 'CRAFTING') return names[props.type]
+  return selected.value?.skill === '炼器' ? '锻造' : selected.value?.skill === '炼丹' ? '炼制' : '加工'
 })
 async function start() {
+  if (!selected.value || !preview.value?.available) return
   const choice = target(selected.value)
   if (await game.act('/activities/start', choice)) game.notice = '已开始' + label(choice)
 }
 </script>
 <template>
   <MethodLibrary v-if="library" />
-  <GamePanel v-else :title="type === 'STUDY' ? '功法与斗技' : names[type]">
-    <template v-if="items.length > 1">
-      <div v-for="group in groups" :key="group" class="options">
-        <h3 v-if="group">{{ group }}</h3>
-        <div class="chips">
-          <RouterLink
-            v-for="item in items.filter((t) => t.skill === group)"
-            :key="label(item)"
-            :to="link(item)"
-            :class="{ chosen: same(item, selected) }"
-          >
-            <span>
-              <InkIcon
-                v-if="item.targetCode && ['GATHERING', 'CRAFTING', 'HUNTING'].includes(type)"
-                :code="item.targetCode"
-              />{{ item.targetCode }}
-            </span>
-            <small v-if="same(item, s.activity)" class="accent">进行中</small>
-            <small v-if="item.minStageIndex != null">
-              {{ item.minStageIndex === 0 ? '建角开放' : '斗师前期' }} · {{ item.unlocked ? '已解锁' : '未解锁' }}
-            </small>
-            <small v-if="item.level && group"
-              >Lv.{{ item.level }} · {{ item.unlocked ? '已解锁' : '未解锁' }}</small
-            >
-            <small v-if="item.periodMs && type !== 'HUNTING'"
-              >基础 {{ item.periodMs / 1000 }} 秒 · 持有 {{ owned(s.inventory, item.targetCode!) }}</small
-            >
-            <small v-if="s.masteries[item.targetCode!]"
-              >熟练度 Lv.{{ s.masteries[item.targetCode!].level }}</small
-            >
-          </RouterLink>
+  <ActivitySelection v-else-if="selection" :type="type" v-model:group="group" v-model:category="category" />
+  <GamePanel v-else :title="type === 'CULTIVATION' ? '修炼' : undefined">
+    <RouterLink v-if="type !== 'CULTIVATION'" class="back-link" :to="{ name: route.name! }">← 返回{{ names[type] }}列表</RouterLink>
+    <template v-if="selected">
+      <div v-if="selected.targetCode" class="work-head">
+        <InkIcon :code="selected.targetCode" />
+        <div>
+          <small>{{ requirement(selected) }} · {{ active ? '进行中' : selected.unlocked ? '已解锁' : '未解锁' }}</small>
+          <h2>{{ selected.targetCode }} <small v-if="selected.tier">{{ selected.tier }} 阶 {{ selected.slot || selected.category }}</small></h2>
+          <p>{{ introduction(selected) }}</p>
+          <p v-if="preview?.effect && preview.effect !== introduction(selected)">{{ preview.effect }}</p>
         </div>
       </div>
-    </template>
-    <template v-if="selected">
+      <p v-else>{{ s.realm }}{{ s.stage }} · 修炼积累修为，小阶段自动进阶，大境界需满足条件后手动突破。</p>
       <div v-if="type === 'CULTIVATION'">
         <ProgressBar title="修为" :value="a.cultivation" :max="a.requiredCultivation" />
         <ProgressBar title="储备" :value="a.reserve" :max="s.reserveCap" tone="qi" />
@@ -107,26 +100,8 @@ async function start() {
         <p v-else>修炼效率 {{ a.cultivationPerMinute }} / 分钟。后期修为达标后转存储备，储备满后自然结束。
           <template v-if="!a.growth">预计储备增长 {{ Number(a.cultivationPerMinute) / 2 }} / 分钟。</template>
         </p>
-        <CultivationGrowth v-if="a.growth" :growth="a.growth" :active="active" />
+        <CultivationGrowth v-if="a.growth" :growth="a.growth" :active="!!active" />
       </div>
-      <h3 v-else>{{ selected.targetCode }}</h3>
-      <template v-if="skill">
-        <ProgressBar
-          :title="selected.skill + ' Lv.' + skill.level"
-          :value="skill.xp"
-          :max="skill.requiredXp"
-        />
-        <p v-if="tool">
-          <InkIcon :code="tool.itemCode" />{{ tool.name }} · 速度加成 {{ percent(tool.speedPpm) }} ·
-          成功率加成 {{ percent(tool.successPpm) }}
-        </p>
-      </template>
-      <ProgressBar
-        v-if="mastery"
-        :title="'熟练度 Lv.' + mastery.level"
-        :value="mastery.xp"
-        :max="mastery.requiredXp"
-      />
       <template v-if="art">
         <ProgressBar :title="'已装备 · 熟练度 Lv.' + art.level" :value="art.xp" :max="art.requiredXp" />
         <p>
@@ -136,63 +111,77 @@ async function start() {
         <p v-if="art.cost">斗气消耗 {{ art.cost }} · 冷却 {{ art.cooldownMs / 1000 }} 秒</p>
         <p>参悟占用挂机位置。</p>
       </template>
-      <div v-for="(n, code) in selected.inputs" :key="code" class="split">
-        <RouterLink v-if="source(code)" :to="link(source(code)!)">
-          <InkIcon :code="code" />{{ code }} · 来源 ↗
-        </RouterLink>
-        <span v-else><InkIcon :code="code" />{{ code }}</span>
-        <span>每轮 {{ n }} · 持有 {{ owned(s.inventory, code) }}</span>
-      </div>
       <template v-if="type === 'HUNTING'">
         <Hunting v-if="hunt" :snapshot="s" :hunt="hunt" :monster="preview?.monster ?? s.monster" :now="now" />
         <Battle v-else-if="!s.hunt" :now="now" />
       </template>
-      <template v-if="preview">
-        <p v-if="preview.nextReward">下一奖励 · {{ preview.nextReward }}</p>
-        <p v-if="preview.effect">{{ preview.effect }}</p>
-        <template v-if="preview.periodMs > 0 && type !== 'HUNTING'">
-          <div class="chips">
-            <span>{{ Number((preview.periodMs / 1000).toFixed(3)) }} 秒 / 轮</span>
-            <span>基础产出 × {{ selected.quantity }}</span>
-            <span>额外产出 {{ percent(preview.extraPpm) }}</span>
-            <span v-if="selected.rareItem">
-              <InkIcon :code="selected.rareItem" />{{ selected.rareItem }} {{ percent(preview.rarePpm) }}
-            </span>
+      <div :class="{ 'work-grid': production && preview }">
+        <ProductionInfo v-if="production && preview" :item="selected" :preview="preview" />
+        <div class="work-block">
+          <template v-if="production && preview">
+            <div class="pace">
+              <small>当前{{ verb }}时间</small>
+              <strong>{{ seconds(preview.periodMs) }} / 轮</strong>
+              <span>基础 {{ seconds(selected.periodMs) }} · 每轮基础产出 × {{ quantity }}</span>
+              <span v-if="preview.masterySpeedPpm != null">熟练度提速 +{{ percent(preview.masterySpeedPpm) }}</span>
+            </div>
+            <h3>解锁条件与材料</h3>
+            <div class="split"><span>需要 {{ requirement(selected) }}</span>
+              <b :class="selected.unlocked ? 'accent' : 'danger'">当前 Lv.{{ s.skills[selected.skill]?.level ?? 1 }}</b>
+            </div>
+            <p v-if="tool"><InkIcon :code="tool.itemCode" />{{ tool.name }} · 速度 +{{ percent(tool.speedPpm) }}
+              <template v-if="tool.successPpm"> · 成功率 +{{ percent(tool.successPpm) }}</template>
+            </p>
+            <p v-else class="danger">请先装备{{ selected.skill }}工具</p>
+            <div v-for="(n, code) in selected.inputs" :key="code" class="split">
+              <RouterLink v-if="source(code)" :to="link(source(code)!)">
+                <InkIcon :code="code" />{{ code }} ↗
+              </RouterLink>
+              <span v-else>{{ code }}</span>
+              <span>每轮 {{ n }} · 持有 {{ owned(s.inventory, code) }}</span>
+            </div>
+            <template v-if="type === 'GATHERING'">
+              <p>额外产出 {{ percent(preview.extraPpm) }}
+                <template v-if="selected.rareItem"> · {{ selected.rareItem }} {{ percent(preview.rarePpm) }}</template>
+              </p>
+              <p>预计每小时 {{ ((3600000 / preview.periodMs) * (quantity + preview.extraPpm / 1e6)).toFixed(1) }} 件{{ selected.targetCode }}</p>
+            </template>
+            <template v-else>
+              <p>成功率 {{ percent(preview.successPpm) }} · 节省率 {{ percent(preview.savingPpm) }}
+                <template v-if="preview.extraPpm"> · 双倍产出 {{ percent(preview.extraPpm) }}</template>
+              </p>
+              <p>不计节省可尝试 {{ preview.maxRounds }} 轮</p>
+            </template>
+          </template>
+          <template v-if="active && production">
+            <ProgressBar v-if="active.periodMs" title="本轮进度" tone="qi" :value="round" :max="active.periodMs"
+              :caption="round >= active.periodMs ? '等待结算' : '预计剩余 ' + ((active.periodMs - round) / 1000).toFixed(1) + ' 秒'" />
+            <strong>本次已结算 {{ active.roundNo }} 轮</strong>
+            <GainList :gains="active.gains" />
+            <div v-for="row in savedMaterials" :key="row.code" class="split">
+              <span>已节省{{ row.code }}</span><b>{{ row.quantity }}</b>
+            </div>
+          </template>
+          <template v-if="preview">
+            <p v-if="!preview.available" class="danger">{{ preview.reason }}</p>
+            <p v-for="m in preview.missing" :key="m.itemCode" class="danger">{{ m.itemCode }} 还缺 {{ m.shortage }}</p>
+            <p v-if="!active && s.activity">切换后会放弃{{ label(s.activity) }}未完成的轮次，已入账收益保留。</p>
+            <small>自然结束后 · {{ s.defaultActivity ? label(s.defaultActivity) : '空闲' }}。同目标或条件不足时空闲。</small>
+          </template>
+          <button v-else-if="failed" @click="retry++">重新读取详情</button>
+          <p v-else>等待读取目标详情…</p>
+          <div v-if="active || preview" class="work-actions">
+            <GameButton v-if="active" danger :busy="game.busy" :disabled="game.locked"
+              @click="game.act('/activities/stop', { activityId: active.activityId })">停止{{ verb }}</GameButton>
+            <GameButton v-else primary :busy="game.busy" :disabled="game.locked || !preview?.available" @click="start">
+              {{ s.activity ? '切换到' : '开始' }}{{ verb }}{{ selected.targetCode }}
+            </GameButton>
+            <RouterLink v-if="type !== 'CULTIVATION'" :to="{ name: route.name! }">返回列表</RouterLink>
           </div>
-          <p v-if="type === 'GATHERING'">
-            预计每小时
-            {{
-              ((3600000 / preview.periodMs) * (selected.quantity + preview.extraPpm / 1e6)).toFixed(1)
-            }}
-            件{{ selected.targetCode }}
-          </p>
-          <p v-if="type === 'CRAFTING'">
-            成功率 {{ percent(preview.successPpm) }} · 节省率 {{ percent(preview.savingPpm) }} ·
-            不计节省可尝试 {{ preview.maxRounds }} 轮
-          </p>
-          <div v-if="preview.qualityPpm" class="chips">
-            <span v-for="(v, k) in preview.qualityPpm" :key="k">{{ k }} {{ percent(v) }}</span>
-          </div>
-        </template>
-        <p v-if="!preview.available" class="danger">{{ preview.reason }}</p>
-        <p v-for="m in preview.missing" :key="m.itemCode" class="danger">
-          {{ m.itemCode }} 还缺 {{ m.shortage }}
-        </p>
-        <p v-if="!active && s.activity">切换后会放弃当前未完成轮次，已入账收益保留。</p>
-        <p>
-          自然结束后 · {{ s.defaultActivity ? label(s.defaultActivity) : '空闲' }}。同目标或条件不足时空闲。
-        </p>
-        <GameButton
-          class="wide"
-          primary
-          :busy="game.busy"
-          :disabled="game.locked || active || !preview.available"
-          @click="start"
-          >{{ action }}</GameButton
-        >
-      </template>
-      <p v-else>等待读取目标详情…</p>
+        </div>
+      </div>
     </template>
+    <p v-else>该事项已不可用，请返回列表重新选择。</p>
   </GamePanel>
   <Breakthrough v-if="type === 'CULTIVATION'" />
 </template>

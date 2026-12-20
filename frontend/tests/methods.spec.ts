@@ -1,16 +1,19 @@
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
 import { request } from '../src/api'
 import { useGame } from '../src/store'
 import MethodLibrary from '../src/components/MethodLibrary.vue'
 
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
+import { reactive } from 'vue'
+const route = reactive({ query: { target: '' } })
+vi.mock('vue-router', () => ({ useRoute: () => route }))
 vi.mock('../src/api', async (original) => ({
   ...(await original<typeof import('../src/api')>()), request: vi.fn(),
 }))
 
 it('previews without spending, confirms learning, compares equipment and studies a non-primary method', async () => {
+  route.query.target = ''
   setActivePinia(createPinia())
   const game = useGame()
   const api = vi.mocked(request)
@@ -44,7 +47,7 @@ it('previews without spending, confirms learning, compares equipment and studies
     .mockResolvedValueOnce({ snapshot }).mockResolvedValueOnce({ snapshot })
   await game.init()
   const wrapper = mount(MethodLibrary, {
-    global: { stubs: { Modal: { template: '<div><slot /></div>' } } },
+    global: { stubs: { RouterLink: RouterLinkStub, Modal: { template: '<div><slot /></div>' } } },
   })
   async function click(text: string) {
     const button = wrapper.findAll('button').find(b => b.text() === text)
@@ -56,6 +59,9 @@ it('previews without spending, confirms learning, compares equipment and studies
   expect(wrapper.text()).not.toContain('永久感悟')
   await click('功法阁')
   await click('可解锁')
+  expect(wrapper.text()).not.toContain('学习功法')
+  route.query.target = '铁壁诀'
+  await flushPromises()
   await click('学习功法')
   expect(wrapper.text()).toContain('铁锭 × 5')
   expect(api.mock.calls).toHaveLength(before)
@@ -78,6 +84,7 @@ it('previews without spending, confirms learning, compares equipment and studies
 })
 
 it('shows active insights, previews inheritance without mutation and renders the learned progress', async () => {
+  route.query.target = ''
   setActivePinia(createPinia())
   const game = useGame()
   const api = vi.mocked(request)
@@ -103,7 +110,7 @@ it('shows active insights, previews inheritance without mutation and renders the
     .mockResolvedValueOnce({ snapshot }).mockResolvedValueOnce({ snapshot })
   await game.init()
   const wrapper = mount(MethodLibrary, {
-    global: { stubs: { Modal: { template: '<aside><slot /></aside>' } } },
+    global: { stubs: { RouterLink: RouterLinkStub, Modal: { template: '<aside><slot /></aside>' } } },
   })
   expect(wrapper.get('.insights').text()).toContain('修炼效率 +1%')
   expect(wrapper.text()).toContain('感悟已生效')
@@ -113,6 +120,8 @@ it('shows active insights, previews inheritance without mutation and renders the
     await flushPromises()
   }
   await click('功法阁')
+  route.query.target = '烈焰诀'
+  await flushPromises()
   expect(wrapper.text()).toContain('Lv.1 主修时')
   expect(wrapper.text()).toContain('圆满感悟 · 攻击 +2%')
   expect(wrapper.get('.inheritance').text()).toContain('传承 5%（22.5 经验）')

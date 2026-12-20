@@ -21,12 +21,7 @@ watch(
   },
   { immediate: true },
 )
-const round = computed(() => {
-  const a = current.value
-  if (!a?.periodMs) return 0
-  if (a.huntRound) return elapsed(s.value, props.now)
-  return ((a.progressPpm / 1e6) * a.periodMs + Math.max(0, props.now - s.value.settledAtMs)) % a.periodMs
-})
+const round = computed(() => elapsed(s.value, props.now))
 async function setDefault() {
   const item = options.value[choice.value]
   if (await game.act('/activities/default', { defaultActivity: item ? target(item) : null }))
@@ -43,7 +38,7 @@ async function setDefault() {
       <ProgressBar
         v-if="current.periodMs > 0"
         title="预计本轮剩余"
-        :caption="duration(current.periodMs - round)"
+        :caption="round >= current.periodMs ? '等待结算' : duration(current.periodMs - round)"
         :value="round"
         :max="current.periodMs"
       />

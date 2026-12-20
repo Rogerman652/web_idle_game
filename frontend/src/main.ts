@@ -11,6 +11,7 @@ import './styles.css'
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   routes: [
     { path: '/', name: 'character', component: Character },
     ...pages

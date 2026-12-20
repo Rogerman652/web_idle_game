@@ -46,6 +46,13 @@ export interface Target {
   targetCode: string | null
 }
 export interface Option extends Target {
+  actualPeriodMs?: number
+  successPpm?: number
+  maxRounds?: string | null
+  effect?: string
+  category?: string
+  slot?: string
+  tier?: number
   minStageIndex?: number
   skill: string
   level: number
@@ -233,6 +240,10 @@ export interface ImprovementPreview extends EquipmentPreview {
   material: Material
 }
 export interface Preview extends Target {
+  masteryRewards?: { level: number; effect: string }[]
+  masterySpeedPpm?: number
+  baseQuantity?: number
+  qualityDetails?: Record<string, { value: number; essence?: number }>
   monster?: Pick<Snapshot['monster'], 'name' | 'map' | 'attack' | 'drops'>
   hunt?: HuntRound
   methodHunts?: Record<string, HuntRound>

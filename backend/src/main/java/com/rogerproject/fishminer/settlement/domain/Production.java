@@ -30,11 +30,16 @@ final class Production {
         level = s.skills.getOrDefault(skill, new Progress()).level;
     }
 
-    Fraction period() {
-        long speed = tool.path("speedPpm").asLong();
+    private int masterySpeed() {
+        int speed = 0;
         if (mastery >= 10) speed += 50_000;
         if (gather && mastery >= 50 || forge && mastery >= 75) speed += 100_000;
         if (alchemy && mastery >= 90) speed += 150_000;
+        return speed;
+    }
+
+    Fraction period() {
+        long speed = tool.path("speedPpm").asLong() + masterySpeed();
         return new Fraction(def.path("periodMs").asLong() * PPM, PPM + speed);
     }
 
@@ -70,18 +75,51 @@ final class Production {
         out.put("rarePpm", rare());
         out.put("savingPpm", saving());
         String itemCode = def.path("item").asText();
-        if ("装备".equals(r.item(itemCode).path("category").asText())) out.put("qualityPpm", distribution());
-        out.put("nextReward", nextReward(itemCode));
+        if ("装备".equals(r.item(itemCode).path("category").asText())) {
+            out.put("qualityPpm", distribution());
+            Map<String,Object> details = new LinkedHashMap<>();
+            for (var quality : r.c.path("qualities")) {
+                long value = r.qualityValue(r.item(itemCode), quality);
+                details.put(quality.path("name").asText(), r.c.has("enhancements")
+                        ? Map.of("value", value, "essence", quality.path("essence").asLong(1))
+                        : Map.of("value", value));
+            }
+            out.put("qualityDetails", details);
+        }
+        var rewards = rewards(itemCode);
+        out.put("masteryRewards", rewards);
+        out.put("nextReward", rewards.stream().filter(it -> it.level > mastery)
+                .map(it -> "Lv." + it.level + " " + it.effect).findFirst().orElse("已解锁全部奖励"));
+        out.put("masterySpeedPpm", masterySpeed());
+        out.put("baseQuantity", baseQuantity());
         out.put("effect", effect(itemCode));
+        if (!gather) out.put("maxRounds", maxRounds(missing));
+    }
+
+    Map<String,Object> summary() {
+        String itemCode = def.path("item").asText();
+        var item = r.item(itemCode);
+        Map<String,Object> out = new LinkedHashMap<>();
+        out.put("actualPeriodMs", period().ceil());
+        out.put("successPpm", success());
+        out.put("maxRounds", gather ? null : maxRounds(null));
+        out.put("effect", effect(itemCode));
+        out.put("category", item.path("category").asText());
+        out.put("slot", item.path("slot").asText(""));
+        out.put("tier", item.path("tier").asInt());
+        return out;
+    }
+
+    private String maxRounds(List<Map<String,String>> missing) {
         long max = Long.MAX_VALUE;
         var entries = def.path("inputs").fields();
         while (entries.hasNext()) {
             var e = entries.next();
             long n = e.getValue().asLong();
-            if (r.owned(e.getKey()) < n) missing.add(r.material(e.getKey(), n));
+            if (missing != null && r.owned(e.getKey()) < n) missing.add(r.material(e.getKey(), n));
             max = Math.min(max, r.owned(e.getKey()) / n);
         }
-        if (!gather) out.put("maxRounds", Long.toString(max));
+        return Long.toString(max);
     }
 
     private String effect(String itemCode) {
@@ -111,27 +149,38 @@ final class Production {
         };
     }
 
-    private String nextReward(String itemCode) {
-        if (mastery < 10) return "Lv.10 速度 +5%";
-        if (mastery < 25) return gather ? "Lv.25 额外产出率 +5 个百分点" : "Lv.25 节省率 +5 个百分点";
+    record Reward(int level, String effect) {}
+
+    private List<Reward> rewards(String itemCode) {
+        List<Reward> result = new ArrayList<>();
+        result.add(new Reward(10, "速度 +5%"));
+        result.add(new Reward(25, gather ? "额外产出率 +5 个百分点" : "节省率 +5 个百分点"));
         if (gather) {
-            if (mastery < 50) return "Lv.50 速度 +10%";
-            if (mastery < 75) return "Lv.75 额外产出率 +10 个百分点";
-            if (mastery < 90 && def.has("rareItem")) return "Lv.90 稀有掉落率相对提高 20%";
-            if (mastery < 100) return "Lv.100 基础产量 +1";
+            result.add(new Reward(50, "速度 +10%"));
+            result.add(new Reward(75, "额外产出率 +10 个百分点"));
+            if (def.has("rareItem")) result.add(new Reward(90, "稀有掉落率相对提高 20%"));
+            result.add(new Reward(100, "基础产量 +1"));
         } else if (forge) {
             boolean equipment = "装备".equals(r.item(itemCode).path("category").asText());
-            if (equipment && mastery < 50) return "Lv.50 稀有品质概率 +5 个百分点";
-            if (mastery < 75) return "Lv.75 速度 +10%";
-            if (equipment && mastery < 90) return "Lv.90 稀有品质概率 +5 个百分点";
-            if (equipment && mastery < 100) return "Lv.100 最低为优良品质";
+            if (equipment) result.add(new Reward(50, "稀有品质概率 +5 个百分点"));
+            result.add(new Reward(75, "速度 +10%"));
+            if (equipment) {
+                result.add(new Reward(90, "稀有品质概率 +5 个百分点"));
+                result.add(new Reward(100, "最低为优良品质"));
+            }
         } else {
-            if (alchemy && mastery < 50) return "Lv.50 成功率 +5 个百分点";
-            if (mastery < 75) return "Lv.75 双倍产出率 +10 个百分点";
-            if (alchemy && mastery < 90) return "Lv.90 速度 +15%";
-            if (alchemy && mastery < 100) return "Lv.100 基础产量 +1";
+            if (alchemy) result.add(new Reward(50, "成功率 +5 个百分点"));
+            result.add(new Reward(75, "双倍产出率 +10 个百分点"));
+            if (alchemy) {
+                result.add(new Reward(90, "速度 +15%"));
+                result.add(new Reward(100, "基础产量 +1"));
+            }
         }
-        return "已解锁全部奖励";
+        return result;
+    }
+
+    private long baseQuantity() {
+        return def.path("quantity").asLong() + ((alchemy || gather) && mastery == 100 ? 1 : 0);
     }
 
     int roll(String key) { return r.draw.roll(s.activity.seed, s.activity.roundNo, key); }
@@ -179,7 +228,7 @@ final class Production {
         r.gain(ok ? "成功轮次" : "失败轮次", Fraction.ONE);
         if (ok) {
             String output = def.path("item").asText();
-            long quantity = def.path("quantity").asLong() + ((alchemy || gather) && mastery == 100 ? 1 : 0);
+            long quantity = baseQuantity();
             if (!forge && hit("extra", extra())) {
                 quantity += gather ? 1 : quantity;
                 r.gain("额外产出轮次", Fraction.ONE);
