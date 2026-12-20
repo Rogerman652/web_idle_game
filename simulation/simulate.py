@@ -17,11 +17,11 @@ REALMS = "斗之气 斗者 斗师 大斗师 斗灵 斗王 斗皇 斗宗 斗尊 �
 HOURS = (3, 21, 48, 96, 168, 264, 360, 480, 720, 720, 1440)
 
 
-def load_config(root=ROOT):
+def load_config(root=ROOT, *, expected_version="test-v1"):
     manifest = (root / "manifest.json").read_bytes()
     data = json.loads(manifest)
-    if data["profile"] != "test" or data["version"] != "test-v1":
-        raise ValueError("Expected test-v1")
+    if data["profile"] != "test" or data["version"] != expected_version:
+        raise ValueError(f"Expected {expected_version}")
     config = {"version": data["version"], "sha256": hashlib.sha256(manifest).hexdigest()}
     for entry in data["files"]:
         path = (root / entry["path"]).resolve()

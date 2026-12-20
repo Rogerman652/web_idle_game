@@ -68,7 +68,9 @@ public final class GameEngine {
                 || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6").contains(state.configVersion)
                 && "test-v7".equals(next)
                 || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6", "test-v7")
-                .contains(state.configVersion) && "test-v8".equals(next);
+                .contains(state.configVersion) && "test-v8".equals(next)
+                || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6", "test-v7", "test-v8")
+                .contains(state.configVersion) && "test-v9".equals(next);
     }
 
     // 旧档已结算的区间不重放。跨入周期版时丢弃未完成的战场，保留计数和累计收益。

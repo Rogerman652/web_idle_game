@@ -55,7 +55,13 @@ final class Operations {
             if (balance.compareTo(new Fraction(Long.MAX_VALUE)) > 0) throw invalid();
             r.remove(st, n);
             s.studyBoostMs = balance;
-        } else if ("聚灵丹".equals(st.itemCode)) {
+        } else if (item.path("supply").asBoolean()) {
+            // 只在玩家明确用药后转入余额，留作进阶的成丹不参与自动补给。
+            long perPill = item.path("value").asLong() * 100;
+            if (n > (9_007_199_254_740_991L - s.supplyCenti) / perPill) throw invalid();
+            r.remove(st, n);
+            s.supplyCenti += perPill * n;
+        } else if ("聚灵丹".equals(st.itemCode) || item.has("toxicity")) {
             if (r.c.has("growth")) {
                 new Growth(r).take(st, n);
                 return;

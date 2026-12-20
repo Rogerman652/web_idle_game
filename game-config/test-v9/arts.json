@@ -1,0 +1,398 @@
+{
+  "arts": {
+    "纳气诀": {
+      "grade": "黄阶低级",
+      "element": "无",
+      "style": "基础",
+      "bonusPpm": 100000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "maxQi": {
+          "base": 50000,
+          "step": 10000
+        }
+      },
+      "description": "补给消耗降低 5%",
+      "passive": {
+        "savingPpm": 50000
+      },
+      "stage": 0,
+      "inputs": {},
+      "insight": {
+        "stat": "cultivation",
+        "bonusPpm": 10000
+      }
+    },
+    "赤炎诀": {
+      "grade": "黄阶中级",
+      "element": "火",
+      "style": "烈焰",
+      "bonusPpm": 120000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "attack": {
+          "base": 80000,
+          "step": 10000
+        }
+      },
+      "description": "狩猎提速 10%",
+      "passive": {
+        "speedPpm": 100000
+      },
+      "stage": 1,
+      "inputs": {
+        "魔兽皮": 10
+      },
+      "requiredKills": 20,
+      "insight": {
+        "stat": "attack",
+        "bonusPpm": 10000
+      }
+    },
+    "铁壁诀": {
+      "grade": "黄阶中级",
+      "element": "土",
+      "style": "磐石",
+      "bonusPpm": 120000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "defense": {
+          "base": 150000,
+          "step": 20000
+        }
+      },
+      "description": "每轮少耗 1 点补给",
+      "passive": {
+        "reduction": 1
+      },
+      "stage": 1,
+      "inputs": {
+        "铁锭": 5
+      },
+      "insight": {
+        "stat": "defense",
+        "bonusPpm": 15000
+      }
+    },
+    "青木诀": {
+      "grade": "黄阶中级",
+      "element": "木",
+      "style": "长生",
+      "bonusPpm": 130000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "maxHp": {
+          "base": 100000,
+          "step": 20000
+        }
+      },
+      "description": "补给利用率提高 25%",
+      "passive": {
+        "efficiencyPpm": 250000
+      },
+      "stage": 1,
+      "inputs": {
+        "回血丹": 5
+      },
+      "insight": {
+        "stat": "maxHp",
+        "bonusPpm": 20000
+      }
+    },
+    "轻风诀": {
+      "grade": "黄阶中级",
+      "element": "风",
+      "style": "疾风",
+      "bonusPpm": 120000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "speedPpm": {
+          "base": 30000,
+          "step": 10000
+        }
+      },
+      "description": "25% 概率额外获得一张魔兽皮",
+      "passive": {
+        "extraHidePpm": 250000
+      },
+      "stage": 1,
+      "inputs": {
+        "精制兽皮": 10
+      },
+      "insight": {
+        "stat": "speedPpm",
+        "bonusPpm": 10000
+      }
+    },
+    "引雷诀": {
+      "grade": "黄阶中级",
+      "element": "雷",
+      "style": "雷霆",
+      "bonusPpm": 120000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "attack": {
+          "base": 20000,
+          "step": 10000
+        }
+      },
+      "description": "魔核掉落率相对提高 50%",
+      "passive": {
+        "coreBonusPpm": 500000
+      },
+      "stage": 2,
+      "inputs": {
+        "一阶魔核": 5
+      },
+      "insight": {
+        "stat": "coreBonusPpm",
+        "bonusPpm": 20000
+      }
+    },
+    "聚元诀": {
+      "grade": "黄阶中级",
+      "element": "无",
+      "style": "归元",
+      "bonusPpm": 180000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "maxHp": {
+          "base": 50000,
+          "step": 10000
+        },
+        "maxQi": {
+          "base": 50000,
+          "step": 10000
+        }
+      },
+      "description": "战斗修为 +10%",
+      "passive": {
+        "rewardPpm": 100000
+      },
+      "stage": 1,
+      "inputs": {
+        "聚灵草": 20
+      },
+      "prerequisite": "纳气诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "cultivation",
+        "bonusPpm": 20000
+      }
+    },
+    "烈焰诀": {
+      "grade": "黄阶高级",
+      "element": "火",
+      "style": "烈焰",
+      "bonusPpm": 180000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "attack": {
+          "base": 80000,
+          "step": 10000
+        }
+      },
+      "description": "狩猎提速 25%",
+      "passive": {
+        "speedPpm": 250000
+      },
+      "stage": 3,
+      "inputs": {
+        "一阶魔核": 10,
+        "魔兽皮": 50
+      },
+      "prerequisite": "赤炎诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "attack",
+        "bonusPpm": 20000
+      }
+    },
+    "玄岩诀": {
+      "grade": "黄阶高级",
+      "element": "土",
+      "style": "磐石",
+      "bonusPpm": 180000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "defense": {
+          "base": 250000,
+          "step": 20000
+        },
+        "maxHp": {
+          "base": 150000,
+          "step": 0
+        }
+      },
+      "description": "补给消耗降低 30%",
+      "passive": {
+        "savingPpm": 300000
+      },
+      "stage": 3,
+      "inputs": {
+        "铁锭": 20,
+        "一阶魔核": 5
+      },
+      "prerequisite": "铁壁诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "defense",
+        "bonusPpm": 30000
+      }
+    },
+    "枯木回春诀": {
+      "grade": "黄阶高级",
+      "element": "木",
+      "style": "长生",
+      "bonusPpm": 190000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "maxHp": {
+          "base": 200000,
+          "step": 20000
+        }
+      },
+      "description": "补给利用率提高 60%",
+      "passive": {
+        "efficiencyPpm": 600000
+      },
+      "stage": 3,
+      "inputs": {
+        "回血丹": 20,
+        "聚灵草": 50
+      },
+      "prerequisite": "青木诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "maxHp",
+        "bonusPpm": 40000
+      }
+    },
+    "御风诀": {
+      "grade": "黄阶高级",
+      "element": "风",
+      "style": "疾风",
+      "bonusPpm": 180000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "speedPpm": {
+          "base": 60000,
+          "step": 10000
+        }
+      },
+      "description": "50% 概率额外获得一张魔兽皮",
+      "passive": {
+        "extraHidePpm": 500000
+      },
+      "stage": 3,
+      "inputs": {
+        "精制兽皮": 30,
+        "一阶魔核": 5
+      },
+      "prerequisite": "轻风诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "speedPpm",
+        "bonusPpm": 20000
+      }
+    },
+    "奔雷诀": {
+      "grade": "黄阶高级",
+      "element": "雷",
+      "style": "雷霆",
+      "bonusPpm": 180000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "attack": {
+          "base": 40000,
+          "step": 10000
+        }
+      },
+      "description": "魔核、装备掉落率分别相对提高 100%、50%",
+      "passive": {
+        "coreBonusPpm": 1000000,
+        "gearBonusPpm": 500000
+      },
+      "stage": 4,
+      "inputs": {
+        "一阶魔核": 20,
+        "回气丹": 10
+      },
+      "prerequisite": "引雷诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "coreBonusPpm",
+        "bonusPpm": 40000
+      }
+    },
+    "混元诀": {
+      "grade": "黄阶高级",
+      "element": "无",
+      "style": "归元",
+      "bonusPpm": 260000,
+      "perLevelPpm": 10000,
+      "stats": {
+        "attack": {
+          "base": 50000,
+          "step": 10000
+        },
+        "defense": {
+          "base": 50000,
+          "step": 10000
+        }
+      },
+      "description": "战斗修为 +20%",
+      "passive": {
+        "rewardPpm": 200000
+      },
+      "stage": 4,
+      "inputs": {
+        "聚灵丹": 20,
+        "回气丹": 10
+      },
+      "prerequisite": "聚元诀",
+      "requiredLevel": 3,
+      "insight": {
+        "stat": "cultivation",
+        "bonusPpm": 30000
+      }
+    },
+    "碎石掌": {
+      "multiplierPpm": 1500000,
+      "perLevelPpm": 50000,
+      "cost": 0,
+      "cooldownMs": 0
+    }
+  },
+  "inheritance": [
+    {
+      "level": 3,
+      "ratioPpm": 50000
+    },
+    {
+      "level": 5,
+      "ratioPpm": 100000
+    },
+    {
+      "level": 7,
+      "ratioPpm": 200000
+    },
+    {
+      "level": 10,
+      "ratioPpm": 300000
+    }
+  ],
+  "artXp": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60,
+    100,
+    120,
+    140
+  ],
+  "methodXpPerMinutePpm": 150000,
+  "skillXpPerMinutePpm": 100000
+}

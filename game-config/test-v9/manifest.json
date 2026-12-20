@@ -1,0 +1,47 @@
+{
+  "version": "test-v9",
+  "profile": "test",
+  "effectiveAt": "2026-12-20T13:11:00Z",
+  "files": [
+    {
+      "path": "arts.json",
+      "sha256": "b5c4d04b5bbd072d3bd5a839479f09122757100003c302b1c1c77e20020b0264"
+    },
+    {
+      "path": "character.json",
+      "sha256": "d2a76538595c55323881c35061c74128d0467f204f20716bf76098f9f99d9a56"
+    },
+    {
+      "path": "combat.json",
+      "sha256": "254e98dcbcadd0108f376a8ffec8074f5839024fd50d3a856ad5606c5223ebb9"
+    },
+    {
+      "path": "equipment.json",
+      "sha256": "656382c48823711f725c4fbd89ed7ec643faae8c4ea5b75219734269bec0b890"
+    },
+    {
+      "path": "gathering.json",
+      "sha256": "2ef6556ad58fbe510453953a7b93dddec9056a504488b79c41cf9445d0889f49"
+    },
+    {
+      "path": "items.json",
+      "sha256": "4bcd8601f768c22952e88d74cc9d7b85933b696b64be4693d547bfe435c94332"
+    },
+    {
+      "path": "recipes.json",
+      "sha256": "c1c0886fa0c5b5482bc0046f38ec99f768dace3a72f579f5e75529bccaedd10a"
+    },
+    {
+      "path": "stages.json",
+      "sha256": "4d54c4bab5cc1de7877379de628aab797c74133e379364d3c5276a295b5ebce6"
+    },
+    {
+      "path": "growth.json",
+      "sha256": "4ecb11bc39d7e17f5c075355fa3e77edbd6f533b70827e5e8076272dc2f52c40"
+    },
+    {
+      "path": "difficulty.json",
+      "sha256": "849bf438fcf6de510f0127ae5be0c48ebccac1be49091c978ff705dd1a9bb72b"
+    }
+  ]
+}

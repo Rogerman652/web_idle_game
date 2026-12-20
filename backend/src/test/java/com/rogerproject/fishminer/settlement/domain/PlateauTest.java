@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlateauTest {
     static final GameConfig CONFIG = GameConfig.forTests(Path.of("../game-config"));
-    static final long CUT = CONFIG.releases().lastKey();
+    static final long CUT = CONFIG.releases().entrySet().stream()
+            .filter(e -> "test-v8".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
     static final ObjectMapper JSON = new ObjectMapper();
     final Draw draw = (seed, number, key) -> number == 1 ? 59999 : 60000;
     final GameEngine engine = new GameEngine(CONFIG.releases(), () -> 0, 10000, draw);

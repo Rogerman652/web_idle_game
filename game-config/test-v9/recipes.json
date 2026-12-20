@@ -1,0 +1,1124 @@
+{
+  "recipes": {
+    "回血丹": {
+      "skill": "炼丹",
+      "level": 1,
+      "periodMs": 60000,
+      "inputs": {
+        "凝血草": 3
+      },
+      "item": "回血丹",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "聚灵丹": {
+      "skill": "炼丹",
+      "level": 1,
+      "periodMs": 45000,
+      "inputs": {
+        "聚灵草": 5,
+        "凝血草": 2
+      },
+      "item": "聚灵丹",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "回气丹": {
+      "skill": "炼丹",
+      "level": 1,
+      "periodMs": 60000,
+      "inputs": {
+        "聚灵草": 3
+      },
+      "item": "回气丹",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "聚气散": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 60000,
+      "inputs": {
+        "聚灵草": 3,
+        "凝血草": 5
+      },
+      "item": "聚气散",
+      "quantity": 1,
+      "successPpm": 950000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "凝神丹": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "聚灵草": 8,
+        "凝血草": 4
+      },
+      "item": "凝神丹",
+      "quantity": 1,
+      "successPpm": 950000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "铁锭": {
+      "skill": "材料加工",
+      "level": 1,
+      "periodMs": 30000,
+      "inputs": {
+        "铁矿石": 3
+      },
+      "item": "铁锭",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "精制兽皮": {
+      "skill": "材料加工",
+      "level": 1,
+      "periodMs": 60000,
+      "inputs": {
+        "魔兽皮": 2
+      },
+      "item": "精制兽皮",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "铁剑": {
+      "skill": "炼器",
+      "level": 1,
+      "periodMs": 60000,
+      "inputs": {
+        "铁锭": 2
+      },
+      "item": "铁剑",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "二阶药锄": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 120000,
+      "inputs": {
+        "铁锭": 5
+      },
+      "item": "二阶药锄",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "二阶矿镐": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 120000,
+      "inputs": {
+        "铁锭": 5
+      },
+      "item": "二阶矿镐",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "二阶丹炉": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 120000,
+      "inputs": {
+        "铁锭": 5
+      },
+      "item": "二阶丹炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "二阶加工台": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 120000,
+      "inputs": {
+        "铁锭": 5
+      },
+      "item": "二阶加工台",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "二阶炼器炉": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 120000,
+      "inputs": {
+        "铁锭": 5
+      },
+      "item": "二阶炼器炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "铁甲": {
+      "skill": "炼器",
+      "level": 1,
+      "periodMs": 60000,
+      "inputs": {
+        "铁锭": 2
+      },
+      "item": "铁甲",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "狼牙坠": {
+      "skill": "炼器",
+      "level": 1,
+      "periodMs": 60000,
+      "inputs": {
+        "铁锭": 2
+      },
+      "item": "狼牙坠",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "筑基丹": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 120000,
+      "inputs": {
+        "聚灵草": 10,
+        "凝血草": 5,
+        "一阶魔核": 2
+      },
+      "item": "筑基丹",
+      "quantity": 1,
+      "successPpm": 900000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "凝血精华": {
+      "skill": "材料加工",
+      "level": 5,
+      "periodMs": 30000,
+      "inputs": {
+        "凝血草": 2,
+        "赤阳花": 1
+      },
+      "item": "凝血精华",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "聚灵精华": {
+      "skill": "材料加工",
+      "level": 5,
+      "periodMs": 30000,
+      "inputs": {
+        "聚灵草": 2,
+        "赤阳花": 1
+      },
+      "item": "聚灵精华",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "凝血精华·百年": {
+      "skill": "材料加工",
+      "level": 5,
+      "periodMs": 30000,
+      "inputs": {
+        "百年凝血草": 1
+      },
+      "item": "凝血精华",
+      "quantity": 10,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "赤铜锭": {
+      "skill": "材料加工",
+      "level": 5,
+      "periodMs": 30000,
+      "inputs": {
+        "赤铜矿": 1,
+        "白玉石": 1
+      },
+      "item": "赤铜锭",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 10,
+      "masteryXp": 5
+    },
+    "赤铁锭": {
+      "skill": "材料加工",
+      "level": 10,
+      "periodMs": 45000,
+      "inputs": {
+        "赤铁矿": 1,
+        "火晶石": 1
+      },
+      "item": "赤铁锭",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "灵玉粉": {
+      "skill": "材料加工",
+      "level": 10,
+      "periodMs": 45000,
+      "inputs": {
+        "灵玉矿": 1
+      },
+      "item": "灵玉粉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "清心液": {
+      "skill": "材料加工",
+      "level": 10,
+      "periodMs": 45000,
+      "inputs": {
+        "清心莲": 1
+      },
+      "item": "清心液",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "二阶药锄·精铸": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "赤铁锭": 1,
+        "灵玉粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "二阶药锄",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "二阶矿镐·精铸": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "赤铁锭": 1,
+        "灵玉粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "二阶矿镐",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "二阶丹炉·精铸": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "赤铁锭": 1,
+        "灵玉粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "二阶丹炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "二阶加工台·精铸": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "赤铁锭": 1,
+        "灵玉粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "二阶加工台",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "二阶炼器炉·精铸": {
+      "skill": "炼器",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "赤铁锭": 1,
+        "灵玉粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "二阶炼器炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "回春丹": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "血灵芝": 1,
+        "清心液": 1,
+        "灵玉粉": 1,
+        "凝血草": 1
+      },
+      "item": "回春丹",
+      "quantity": 1,
+      "successPpm": 950000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "回春丹·进阶": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "血灵芝": 1,
+        "清心液": 1,
+        "灵玉粉": 1,
+        "回血丹": 1
+      },
+      "item": "回春丹",
+      "quantity": 1,
+      "successPpm": 950000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "凝灵丹": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "灵芝": 1,
+        "清心液": 1,
+        "灵玉粉": 1,
+        "聚灵草": 1
+      },
+      "item": "凝灵丹",
+      "quantity": 1,
+      "successPpm": 950000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "凝灵丹·进阶": {
+      "skill": "炼丹",
+      "level": 10,
+      "periodMs": 90000,
+      "inputs": {
+        "灵芝": 1,
+        "清心液": 1,
+        "灵玉粉": 1,
+        "聚灵丹": 1
+      },
+      "item": "凝灵丹",
+      "quantity": 1,
+      "successPpm": 950000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 20,
+      "masteryXp": 5
+    },
+    "玄铁锭": {
+      "skill": "材料加工",
+      "level": 20,
+      "periodMs": 60000,
+      "inputs": {
+        "玄铁矿": 1,
+        "紫晶矿": 1
+      },
+      "item": "玄铁锭",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "寒晶粉": {
+      "skill": "材料加工",
+      "level": 20,
+      "periodMs": 60000,
+      "inputs": {
+        "寒晶石": 1
+      },
+      "item": "寒晶粉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "冰灵液": {
+      "skill": "材料加工",
+      "level": 20,
+      "periodMs": 60000,
+      "inputs": {
+        "冰灵草": 1
+      },
+      "item": "冰灵液",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "三阶药锄": {
+      "skill": "炼器",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "玄铁锭": 1,
+        "寒晶粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "三阶药锄",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "三阶矿镐": {
+      "skill": "炼器",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "玄铁锭": 1,
+        "寒晶粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "三阶矿镐",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "三阶丹炉": {
+      "skill": "炼器",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "玄铁锭": 1,
+        "寒晶粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "三阶丹炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "三阶加工台": {
+      "skill": "炼器",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "玄铁锭": 1,
+        "寒晶粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "三阶加工台",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "三阶炼器炉": {
+      "skill": "炼器",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "玄铁锭": 1,
+        "寒晶粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "三阶炼器炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "生肌丹": {
+      "skill": "炼丹",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "龙血藤": 1,
+        "冰灵液": 1,
+        "寒晶粉": 1,
+        "凝血精华": 1
+      },
+      "item": "生肌丹",
+      "quantity": 1,
+      "successPpm": 900000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "生肌丹·进阶": {
+      "skill": "炼丹",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "龙血藤": 1,
+        "冰灵液": 1,
+        "寒晶粉": 1,
+        "回春丹": 1
+      },
+      "item": "生肌丹",
+      "quantity": 1,
+      "successPpm": 900000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "培元丹": {
+      "skill": "炼丹",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "紫灵草": 1,
+        "冰灵液": 1,
+        "寒晶粉": 1,
+        "聚灵精华": 1
+      },
+      "item": "培元丹",
+      "quantity": 1,
+      "successPpm": 900000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "培元丹·进阶": {
+      "skill": "炼丹",
+      "level": 20,
+      "periodMs": 120000,
+      "inputs": {
+        "紫灵草": 1,
+        "冰灵液": 1,
+        "寒晶粉": 1,
+        "凝灵丹": 1
+      },
+      "item": "培元丹",
+      "quantity": 1,
+      "successPpm": 900000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 40,
+      "masteryXp": 5
+    },
+    "星陨锭": {
+      "skill": "材料加工",
+      "level": 30,
+      "periodMs": 75000,
+      "inputs": {
+        "星陨矿": 1,
+        "月华石": 1
+      },
+      "item": "星陨锭",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "云母粉": {
+      "skill": "材料加工",
+      "level": 30,
+      "periodMs": 75000,
+      "inputs": {
+        "云母石": 1
+      },
+      "item": "云母粉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "幻心液": {
+      "skill": "材料加工",
+      "level": 30,
+      "periodMs": 75000,
+      "inputs": {
+        "幻心草": 1
+      },
+      "item": "幻心液",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "四阶药锄": {
+      "skill": "炼器",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "星陨锭": 1,
+        "云母粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "四阶药锄",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "四阶矿镐": {
+      "skill": "炼器",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "星陨锭": 1,
+        "云母粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "四阶矿镐",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "四阶丹炉": {
+      "skill": "炼器",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "星陨锭": 1,
+        "云母粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "四阶丹炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "四阶加工台": {
+      "skill": "炼器",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "星陨锭": 1,
+        "云母粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "四阶加工台",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "四阶炼器炉": {
+      "skill": "炼器",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "星陨锭": 1,
+        "云母粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "四阶炼器炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "龙血丹": {
+      "skill": "炼丹",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "赤血参": 1,
+        "幻心液": 1,
+        "云母粉": 1,
+        "凝血精华": 1
+      },
+      "item": "龙血丹",
+      "quantity": 1,
+      "successPpm": 850000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "龙血丹·进阶": {
+      "skill": "炼丹",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "赤血参": 1,
+        "幻心液": 1,
+        "云母粉": 1,
+        "生肌丹": 1
+      },
+      "item": "龙血丹",
+      "quantity": 1,
+      "successPpm": 850000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "玄灵丹": {
+      "skill": "炼丹",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "九叶灵芝": 1,
+        "幻心液": 1,
+        "云母粉": 1,
+        "聚灵精华": 1
+      },
+      "item": "玄灵丹",
+      "quantity": 1,
+      "successPpm": 850000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "玄灵丹·进阶": {
+      "skill": "炼丹",
+      "level": 30,
+      "periodMs": 150000,
+      "inputs": {
+        "九叶灵芝": 1,
+        "幻心液": 1,
+        "云母粉": 1,
+        "培元丹": 1
+      },
+      "item": "玄灵丹",
+      "quantity": 1,
+      "successPpm": 850000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 80,
+      "masteryXp": 5
+    },
+    "天陨锭": {
+      "skill": "材料加工",
+      "level": 40,
+      "periodMs": 90000,
+      "inputs": {
+        "天陨矿": 1,
+        "玄冰晶": 1
+      },
+      "item": "天陨锭",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "地炎粉": {
+      "skill": "材料加工",
+      "level": 40,
+      "periodMs": 90000,
+      "inputs": {
+        "地心炎晶": 1
+      },
+      "item": "地炎粉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "天魂液": {
+      "skill": "材料加工",
+      "level": 40,
+      "periodMs": 90000,
+      "inputs": {
+        "天魂草": 1
+      },
+      "item": "天魂液",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "五阶药锄": {
+      "skill": "炼器",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天陨锭": 1,
+        "地炎粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "五阶药锄",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "五阶矿镐": {
+      "skill": "炼器",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天陨锭": 1,
+        "地炎粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "五阶矿镐",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "五阶丹炉": {
+      "skill": "炼器",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天陨锭": 1,
+        "地炎粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "五阶丹炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "五阶加工台": {
+      "skill": "炼器",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天陨锭": 1,
+        "地炎粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "五阶加工台",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "五阶炼器炉": {
+      "skill": "炼器",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天陨锭": 1,
+        "地炎粉": 1,
+        "赤铜锭": 1
+      },
+      "item": "五阶炼器炉",
+      "quantity": 1,
+      "successPpm": 1000000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "血玉丹": {
+      "skill": "炼丹",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "血玉参": 1,
+        "天魂液": 1,
+        "地炎粉": 1,
+        "凝血精华": 1
+      },
+      "item": "血玉丹",
+      "quantity": 1,
+      "successPpm": 800000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "血玉丹·进阶": {
+      "skill": "炼丹",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "血玉参": 1,
+        "天魂液": 1,
+        "地炎粉": 1,
+        "龙血丹": 1
+      },
+      "item": "血玉丹",
+      "quantity": 1,
+      "successPpm": 800000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "天元丹": {
+      "skill": "炼丹",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天灵果": 1,
+        "天魂液": 1,
+        "地炎粉": 1,
+        "聚灵精华": 1
+      },
+      "item": "天元丹",
+      "quantity": 1,
+      "successPpm": 800000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    },
+    "天元丹·进阶": {
+      "skill": "炼丹",
+      "level": 40,
+      "periodMs": 180000,
+      "inputs": {
+        "天灵果": 1,
+        "天魂液": 1,
+        "地炎粉": 1,
+        "玄灵丹": 1
+      },
+      "item": "天元丹",
+      "quantity": 1,
+      "successPpm": 800000,
+      "extraPpm": 0,
+      "rarePpm": 0,
+      "skillXp": 160,
+      "masteryXp": 5
+    }
+  }
+}

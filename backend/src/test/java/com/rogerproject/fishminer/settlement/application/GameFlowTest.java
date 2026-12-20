@@ -208,6 +208,43 @@ class GameFlowTest {
         assertEquals(xp, sync().at("/snapshot/arts/烈焰诀/xp").textValue());
     }
 
+    @Test void tierPreviewMatchesListAndActivationAndSupplyIsIdempotent() throws Exception {
+        now = CONFIG.releases().lastKey();
+        sync();
+        state.skills.get("采药").level = 40;
+        var options = sync().at("/snapshot/availableActivities");
+        JsonNode entry = null;
+        for (var option : options) {
+            if ("凝血草".equals(option.path("targetCode").asText())) entry = option;
+        }
+        assertNotNull(entry);
+        assertEquals(2500, entry.path("actualPeriodMs").asInt());
+        var response = mvc.perform(get("/api/activities/preview").param("type","GATHERING")
+                .param("targetCode","凝血草")).andExpect(status().isOk()).andReturn().getResponse();
+        var view = JSON.readTree(response.getContentAsByteArray()).path("data");
+        for (String key : List.of("skillTier","difficultyTier","tierSpeedPpm","skillXpPpm","itemCode")) {
+            assertTrue(view.has(key));
+            assertEquals(entry.get(key), view.get(key));
+        }
+        assertEquals(5000, view.path("skillXpPpm").asInt());
+        assertEquals(11000000, view.path("tierSpeedPpm").asInt());
+        assertNull(state.activity);
+        var start = action("activities/start", Map.of("type","GATHERING","targetCode","凝血草"));
+        assertEquals(view.path("periodMs"), start.at("/snapshot/activity/periodMs"));
+        var pill = new GameState.Stack();
+        pill.itemCode = "回春丹";
+        pill.quantity = 2;
+        state.inventory.add(pill);
+        now += 2500;
+        var id = UUID.randomUUID();
+        var body = Map.of("stackId", pill.stackId, "quantity", "1");
+        var first = call("inventory/use", body, id, 200).path("data");
+        assertEquals(first, call("inventory/use", body, id, 200).path("data"));
+        assertEquals(40000, state.supplyCenti);
+        assertEquals(1, state.activity.roundNo);
+        assertEquals(1, pill.quantity);
+    }
+
     @Test void useFruitAndPreviewAreIdempotentAndDoNotLeakSeeds() throws Exception {
         now = CONFIG.releases().lastKey();
         sync();

@@ -17,6 +17,7 @@ final class GameConfigValidator {
 
     static void check(JsonNode root) {
         checkCharacter(root);
+        if (difficulty(root)) checkDifficulty(object(root, "productionDifficulty"));
         checkEquipment(root);
         var items = object(root, "items");
         var tools = object(root.path("base"), "tools");
@@ -35,13 +36,20 @@ final class GameConfigValidator {
             var resource = task.getValue();
             checkTask(task.getKey(), resource, items, GATHER);
             require(resource.path("inputs").isEmpty(), "采集原料 " + task.getKey());
-            if (resource.path("level").asInt() == 1) {
+            if (resource.path("level").asInt() == 1 || difficulty(root)) {
                 reachable.add(task.getKey());
             }
         }
         for (var task : recipes.properties()) {
             var recipe = task.getValue();
-            checkTask(task.getKey(), recipe, items, CRAFT);
+            String code = task.getKey(), output = recipe.path("item").asText();
+            require(!gathering.has(code), "采集与配方重名 " + code);
+            if (!code.equals(output)) {
+                require(difficulty(root) && code.startsWith(output + "·") && recipes.has(output)
+                        && recipes.path(output).path("item").asText().equals(output)
+                        && recipes.path(output).path("skill").equals(recipe.path("skill")), "配方成品 " + code);
+            }
+            checkTask(output, recipe, items, CRAFT);
             require(!recipe.path("inputs").isEmpty(), "制造原料 " + task.getKey());
         }
         // 仅沿必得且不依赖战斗的路线推导，不能用稀有掉落或互相依赖的配方证明自给。
@@ -77,15 +85,27 @@ final class GameConfigValidator {
             probabilities(object(items, "筑基丹"), "value");
             reachable.add("筑基丹");
         } else require(reachable.contains(breakthrough.path("pill").asText()), "辅助丹药不可达");
-        recipes.fieldNames().forEachRemaining(name -> require(reachable.contains(name), "配方不可达 " + name));
+        for (var entry : recipes.properties()) {
+            var recipe = entry.getValue();
+            require(reachable.contains(recipe.path("item").asText())
+                    && (!difficulty(root) || recipe.path("inputs").properties().stream().allMatch(e ->
+                        reachable.contains(e.getKey()) || ("筑基丹".equals(entry.getKey()) && "一阶魔核".equals(e.getKey()))
+                        || ("凝血精华·百年".equals(entry.getKey()) && "百年凝血草".equals(e.getKey())))),
+                    "配方不可达 " + entry.getKey());
+        }
+        if (difficulty(root)) checkProduction(root);
+    }
+
+    private static boolean difficulty(JsonNode root) {
+        return "test-v9".equals(root.path("version").asText());
     }
 
     private static boolean plateau(JsonNode root) {
-        return "test-v8".equals(root.path("version").asText());
+        return difficulty(root) || "test-v8".equals(root.path("version").asText());
     }
 
     private static boolean hasMasterRealm(JsonNode root) {
-        return Set.of("test-v6", "test-v7", "test-v8").contains(root.path("version").asText());
+        return plateau(root) || Set.of("test-v6", "test-v7").contains(root.path("version").asText());
     }
 
     private static void checkTarget(JsonNode targets, String name, String pill, Set<String> materials,
@@ -393,6 +413,68 @@ final class GameConfigValidator {
                 if (range(drops, drop.getKey(), 0, ONE) == ONE) {
                     reachable.add(drop.getKey());
                 }
+            }
+        }
+    }
+
+    private static void checkDifficulty(JsonNode table) {
+        var levels = table.path("levels");
+        require(levels.isArray() && levels.size() == 11 && levels.get(0).asInt() == 1
+                && levels.get(10).asInt() == 100, "事项等级范围");
+        int previous = 0;
+        for (var level : levels) {
+            require(level.isInt() && level.intValue() > previous, "事项等级顺序");
+            previous = level.intValue();
+        }
+        var speed = table.path("speedPpm");
+        require(speed.isArray() && speed.size() == levels.size() && speed.get(0).asInt() == 0, "跨阶速度档位");
+        previous = -1;
+        for (var value : speed) {
+            require(value.isInt() && value.intValue() > previous && value.intValue() <= 59 * ONE, "跨阶速度");
+            previous = value.intValue();
+        }
+        var rates = table.path("skillXpPpm");
+        require(rates.isArray() && rates.size() == 6 && rates.get(0).asInt() == ONE && rates.get(5).asInt() == 0, "技能经验档位");
+        previous = ONE + 1;
+        for (var rate : rates) {
+            require(rate.isInt() && rate.intValue() >= 0 && rate.intValue() < previous, "技能经验倍率");
+            previous = rate.intValue();
+        }
+    }
+
+    private static void checkProduction(JsonNode root) {
+        var tasks = root.path("recipes");
+        var materials = new HashSet<String>();
+        root.path("gathering").fieldNames().forEachRemaining(materials::add);
+        expand(tasks, materials, CRAFT);
+        for (int tier = 1; tier <= 5; tier++) {
+            int start = root.at("/productionDifficulty/levels/" + (tier - 1)).asInt();
+            int end = root.at("/productionDifficulty/levels/" + tier).asInt();
+            for (var skill : List.of("采药", "挖矿", "材料加工", "炼器", "炼丹")) {
+                var group = GATHER.contains(skill) ? root.path("gathering") : tasks;
+                long count = group.properties().stream().map(java.util.Map.Entry::getValue)
+                        .filter(task -> skill.equals(task.path("skill").asText()) && task.path("level").asInt() >= start
+                                && task.path("level").asInt() < end && !task.path("scroll").asBoolean()
+                                && task.path("inputs").properties().stream().allMatch(e -> materials.contains(e.getKey())))
+                        .count();
+                require(count >= (GATHER.contains(skill) ? 3 : 1), "缺少可自给事项 " + skill + tier);
+            }
+        }
+        for (var entry : root.path("items").properties()) {
+            var item = entry.getValue();
+            if (!item.has("supply") && !item.has("toxicity")) continue;
+            String code = entry.getKey();
+            require("消耗品".equals(item.path("category").asText())
+                    && item.has("toxicity") != item.has("supply"), "高级丹药 " + code);
+            if (item.has("toxicity")) {
+                positive(item, "toxicity");
+                range(item, "value", 1, root.at("/growth/powerCap").asInt());
+            } else require(item.path("supply").isBoolean() && item.path("supply").asBoolean(), "补给丹 " + code);
+            for (var key : List.of(code, code + "·进阶")) {
+                var task = object(tasks, key);
+                require("炼丹".equals(task.path("skill").asText()) && task.path("item").asText().equals(code)
+                        && task.path("inputs").properties().stream().allMatch(e -> materials.contains(e.getKey())),
+                        "丹方不可自给 " + key);
             }
         }
     }

@@ -19,6 +19,35 @@ final class Rules {
     final String methodName;
     private final JsonNode method;
     private Map<String,Long> insightTotals;
+    private Map<String,Integer> trainableLevels;
+
+    // 同一批次中只有生产升级会改变可自给路径。空背包允许先采集，狩猎和稀有掉落不算稳定来源。
+    int trainableLevel(String skill) {
+        if (trainableLevels != null) return trainableLevels.getOrDefault(skill, 0);
+        var levels = new HashMap<String,Integer>();
+        var items = new HashSet<String>();
+        int before;
+        do {
+            before = items.size();
+            for (String group : List.of("gathering", "recipes")) {
+                for (var entry : c.path(group).properties()) {
+                    var task = entry.getValue();
+                    String name = task.path("skill").asText();
+                    int level = task.path("level").asInt();
+                    if (s.skills.get(name).level < level
+                            || task.path("scroll").asBoolean() && !s.learnedRecipes.contains(entry.getKey())) continue;
+                    if (task.path("inputs").properties().stream().allMatch(e -> items.contains(e.getKey()))) {
+                        items.add(task.path("item").asText());
+                        levels.merge(name, level, Math::max);
+                    }
+                }
+            }
+        } while (items.size() > before);
+        trainableLevels = levels;
+        return levels.getOrDefault(skill, 0);
+    }
+
+    void productionLevelChanged() { trainableLevels = null; }
 
     Rules(GameState s, JsonNode config, Draw draw) {
         this(s, config, draw, s.equippedMethod);

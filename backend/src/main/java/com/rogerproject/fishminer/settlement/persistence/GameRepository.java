@@ -3,6 +3,7 @@ package com.rogerproject.fishminer.settlement.persistence;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.rogerproject.fishminer.gamedata.GameConfig;
 import com.rogerproject.fishminer.settlement.domain.Fraction;
 import com.rogerproject.fishminer.settlement.domain.GameRejection;
 import com.rogerproject.fishminer.settlement.domain.GameState;
@@ -22,8 +23,10 @@ public class GameRepository {
     private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
     private final GameMapper mapper;
     private final ObjectMapper json;
+    private final GameConfig config;
 
-    public GameRepository(GameMapper mapper, ObjectMapper json) {
+    public GameRepository(GameMapper mapper, ObjectMapper json, GameConfig config) {
+        this.config = config;
         this.mapper = mapper;
         this.json = json;
     }
@@ -64,7 +67,7 @@ public class GameRepository {
         }
         mapper.clearPreviousMethod(state);
         mapper.saveProgress(state, encode(state.skills), encode(state.mastery),
-                encode(state.arts), encode(state.learnedRecipes));
+                encode(state.arts), encode(state.learnedRecipes), encode(config.gatheringCodes(state.configVersion)));
         mapper.saveCombat(state);
         // 先关闭已取消、过期或已执行的预览，释放唯一索引，再写入新的待确认预览。
         for (var attempt : state.attempts.values()) {

@@ -87,3 +87,35 @@ it('keeps browsing read-only for locked, invalid and material targets and retain
   expect(view.find('.work-actions').exists()).toBe(false)
   view.unmount()
 })
+
+it('links different recipes for one product and keeps mastery separate without switching', async () => {
+  const { view, game, router, query, act } = await setup()
+  const s = game.saved!
+  const fields = { skillTier: 5, difficultyTier: 3, tierSpeedPpm: 3000000, skillXpPpm: 100000 }
+  const recipe = { ...s.availableActivities[0], ...fields, category: '消耗品', skill: '炼丹', slot: '',
+    itemCode: '生肌丹', targetCode: '生肌丹', inputs: { 凝血精华: 1 }, level: 20, actualPeriodMs: 30000 }
+  s.availableActivities = [recipe, { ...recipe, targetCode: '生肌丹·进阶', inputs: { 回春丹: 1 }, actualPeriodMs: 30000 }]
+  s.inventory.push({ ...s.inventory[1], itemCode: '生肌丹', quantity: '9' })
+  s.masteries['生肌丹·进阶'] = { level: 12, xp: '4', requiredXp: '149' }
+  game.saved = { ...s, stateVersion: '2' }
+  query.mockResolvedValue({ ...fields, periodMs: 30000, successPpm: 900000, available: true,
+    maxRounds: '1', baseQuantity: 1, extraPpm: 0, savingPpm: 0 })
+  await flushPromises()
+  const choices = view.findAll('.choice')
+  expect(choices).toHaveLength(2)
+  expect(choices[1].text()).toContain('三品难度 · 简单')
+  expect(choices[1].text()).toContain('持有 9')
+  await choices[1].trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('背包持有 9 件')
+  expect(view.text()).toContain('熟练度 Lv.12')
+  expect(view.text()).toContain('跨阶提速 +300%')
+  expect(view.text()).toContain('技能经验 10%')
+  expect(view.text()).toContain('30 秒 / 轮')
+  await view.get('.work-block .chips a').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.query.target).toBe('生肌丹')
+  expect(view.text()).toContain('尚未练习')
+  expect(act).not.toHaveBeenCalled()
+  view.unmount()
+})

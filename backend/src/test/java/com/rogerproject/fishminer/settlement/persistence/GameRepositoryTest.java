@@ -18,7 +18,8 @@ import static org.mockito.Mockito.*;
 class GameRepositoryTest {
     private final GameMapper mapper = mock(GameMapper.class);
     private final ObjectMapper json = new ObjectMapper();
-    private final GameRepository repository = new GameRepository(mapper, json);
+    private final GameRepository repository = new GameRepository(mapper, json,
+            mock(com.rogerproject.fishminer.gamedata.GameConfig.class));
 
     @Test
     void readRejectsUnknownFormatAndPreservesFractions() {
@@ -93,7 +94,7 @@ class GameRepositoryTest {
         args.put("status", 202);
         args.put("scope", "offline");
         args.put("action", "activities/stop");
-        for (var arg : List.of("items","payload","talents","skills","arts","mastery","recipes","result","gains","rows")) {
+        for (var arg : List.of("items","payload","talents","skills","arts","mastery","recipes","gathering","result","gains","rows")) {
             args.put(arg, "{}");
         }
         for (int pass = 0; pass < 2; pass++) {

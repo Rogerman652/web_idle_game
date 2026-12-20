@@ -338,11 +338,33 @@ class GamePersistenceIntegrationTest {
     }
 
     @Test
+    void newGatheringAndAlternativeRecipesKeepDistinctMasteryOnReload() {
+        transactions.executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            var owner = player();
+            var state = create(owner, world);
+            assertTrue(engine.advance(state, config.releases().lastKey()));
+            state.mastery.get("血玉参").xp = new Fraction(3);
+            state.mastery.get("血玉丹·进阶").xp = new Fraction(5, 2);
+            state.stateVersion++;
+            repository.save(state);
+            assertEquals("GATHERING", db.queryForObject(
+                    "SELECT target_type FROM mastery WHERE character_id=? AND target_id='血玉参'",
+                    String.class, state.characterId));
+            var restored = repository.find(owner, true);
+            assertEquals(new Fraction(3), restored.mastery.get("血玉参").xp);
+            assertEquals(Fraction.ZERO, restored.mastery.get("血玉丹").xp);
+            assertEquals(new Fraction(5, 2), restored.mastery.get("血玉丹·进阶").xp);
+        });
+    }
+
+    @Test
     void oldRoundAcrossReleaseRestartsWithSeparateColumnsAndCreditsMidnightOnce() {
         transactions.executeWithoutResult(tx -> {
             tx.setRollbackOnly();
             UUID owner = player();
-            long cut = config.releases().lastKey();
+            long cut = config.releases().entrySet().stream()
+            .filter(e -> "test-v8".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
             var state = create(owner, world);
             assertTrue(engine.advance(state, cut - 10000));
             state.supplyCenti = 5000;

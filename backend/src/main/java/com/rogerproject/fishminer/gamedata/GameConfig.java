@@ -93,6 +93,13 @@ public final class GameConfig {
         return entry.getValue().data().deepCopy();
     }
 
+    public Set<String> gatheringCodes(String version) {
+        var release = versions.get(version);
+        if (release == null) throw unavailable();
+        return release.data().path("gathering").properties().stream()
+                .map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet());
+    }
+
     public JsonNode version(String version) {
         var release = version == null ? null : versions.get(version);
         if (release == null) throw unavailable();

@@ -26,6 +26,35 @@ class GameConfigTest {
     @TempDir Path directory;
 
     @Test
+    void difficultyRequiresOrderedLevelsPositiveSpeedAndDecreasingRates() throws IOException {
+        var config = (ObjectNode) GameConfig.forTests(ROOT).version("test-v9");
+        GameConfigValidator.check(config);
+        for (String key : List.of("levels", "speedPpm", "skillXpPpm")) {
+            var bad = config.deepCopy();
+            object(bad, "/productionDifficulty").remove(key);
+            assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+        }
+        var table = object(config, "/productionDifficulty");
+        table.withArray("levels").set(2, 10);
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(config));
+        table.withArray("levels").set(2, 20);
+        table.withArray("skillXpPpm").set(3, 250000);
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(config));
+    }
+
+    @Test
+    void rejectsBrokenRoutesEvenWhenTheOtherRecipeStillWorks() {
+        var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v9");
+        for (String key : List.of("生肌丹", "生肌丹·进阶")) {
+            var bad = valid.deepCopy();
+            object(bad, "/recipes/" + key + "/inputs").put("百年凝血草", 1);
+            assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+        }
+        valid.remove("productionDifficulty");
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(valid));
+    }
+
+    @Test
     void plateauRequiresFullTablesAndValidHunting() {
         var valid = GameConfig.forTests(ROOT).version("test-v8");
         for (String path : List.of("/monsters/灰狼/drops/魔兽皮", "/monsters/通灵猿/drops/悟道果",

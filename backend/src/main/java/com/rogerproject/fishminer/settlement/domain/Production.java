@@ -14,6 +14,7 @@ final class Production {
     final String skill, code;
     final boolean gather, alchemy, forge;
     final int mastery, level;
+    private final int skillTier, difficultyTier, tierSpeedPpm, skillXpPpm;
 
     Production(Rules r, Target t) {
         this.r = r;
@@ -28,6 +29,29 @@ final class Production {
         tool = r.item(st == null ? "" : st.itemCode);
         mastery = s.mastery.getOrDefault(code, new Progress()).level;
         level = s.skills.getOrDefault(skill, new Progress()).level;
+        // 以本轮开始结算前的等级为准，升级只影响下一轮。旧配置没有阶差表。
+        var table = r.c.path("productionDifficulty");
+        var levels = table.path("levels");
+        skillTier = tier(levels, level);
+        difficultyTier = tier(levels, def.path("level").asInt());
+        int gap = Math.max(0, skillTier - difficultyTier);
+        if (table.isMissingNode()) {
+            tierSpeedPpm = 0;
+            skillXpPpm = PPM;
+            return;
+        }
+        tierSpeedPpm = table.path("speedPpm").get(gap).asInt();
+        var rates = table.path("skillXpPpm");
+        int index = Math.min(gap, rates.size() - 1);
+        // 最高可自给阶保留上一档经验，避免因其他技能等级不足而无路可升。
+        if (index == rates.size() - 1 && tier(levels, r.trainableLevel(skill)) <= difficultyTier) index--;
+        skillXpPpm = rates.get(index).asInt();
+    }
+
+    private static int tier(JsonNode levels, int level) {
+        int rank = 0;
+        while (rank < levels.size() && level >= levels.get(rank).intValue()) rank++;
+        return rank;
     }
 
     private int masterySpeed() {
@@ -39,7 +63,7 @@ final class Production {
     }
 
     Fraction period() {
-        long speed = tool.path("speedPpm").asLong() + masterySpeed();
+        long speed = tool.path("speedPpm").asLong() + masterySpeed() + tierSpeedPpm;
         return new Fraction(def.path("periodMs").asLong() * PPM, PPM + speed);
     }
 
@@ -68,7 +92,17 @@ final class Production {
         return Math.min(PPM, def.path("successPpm").asInt() + bonus);
     }
 
+    private void describeDifficulty(Map<String,Object> out) {
+        if (skillTier == 0) return;
+        out.put("itemCode", def.path("item").asText());
+        out.put("difficultyTier", difficultyTier);
+        out.put("skillTier", skillTier);
+        out.put("tierSpeedPpm", tierSpeedPpm);
+        out.put("skillXpPpm", skillXpPpm);
+    }
+
     void preview(Map<String,Object> out, List<Map<String,String>> missing) {
+        describeDifficulty(out);
         out.put("periodMs", period().ceil());
         out.put("successPpm", success());
         out.put("extraPpm", extra());
@@ -100,6 +134,7 @@ final class Production {
         String itemCode = def.path("item").asText();
         var item = r.item(itemCode);
         Map<String,Object> out = new LinkedHashMap<>();
+        describeDifficulty(out);
         out.put("actualPeriodMs", period().ceil());
         out.put("successPpm", success());
         out.put("maxRounds", gather ? null : maxRounds(null));
@@ -126,6 +161,9 @@ final class Production {
         var item = r.item(itemCode);
         long value = item.path("value").asLong();
         String bonus = new Fraction(value, 10_000).decimal();
+        if (item.path("supply").asBoolean()) return "背包主动转入 " + value + " 点狩猎补给，不自动消耗";
+        if (item.has("toxicity")) return "药力 +" + Growth.dose(r, itemCode) + "，丹毒 +" + item.path("toxicity").asInt()
+                + "，挂机修炼时炼化";
         return switch (itemCode) {
             case "回血丹" -> "恢复 " + value + " 点生命";
             case "回气丹" -> "恢复 " + value + " 点斗气";
@@ -236,9 +274,10 @@ final class Production {
             r.give(output, quantity, r.item(output).path("category").asText().equals("装备") ? quality() : 0, true);
             if (gather && hit("rare", rare())) r.give(def.path("rareItem").asText(), 1, 0, true);
         }
-        Fraction xp = new Fraction(def.path("skillXp").asLong(), ok ? 1 : 2);
+        Fraction xp = new Fraction(def.path("skillXp").asLong() * skillXpPpm, ok ? PPM : 2 * PPM);
         Fraction mxp = new Fraction(def.path("masteryXp").asLong(), ok ? 1 : 2);
         r.gain(skill + "经验", xp.sub(Rules.level(s.skills.get(skill), xp, false, gather, false)));
+        if (level != s.skills.get(skill).level) r.productionLevelChanged();
         r.gain(code + "熟练度", mxp.sub(Rules.level(s.mastery.computeIfAbsent(code, k -> new Progress()),
                 mxp, false, gather, true)));
     }

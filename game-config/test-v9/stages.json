@@ -1,0 +1,115 @@
+{
+  "stages": [
+    {
+      "realm": "斗之气",
+      "stage": "前期",
+      "required": 2255,
+      "rate": 60,
+      "maxHp": 100,
+      "maxQi": 50,
+      "attack": 12,
+      "defense": 5
+    },
+    {
+      "realm": "斗之气",
+      "stage": "中期",
+      "required": 4514,
+      "rate": 90,
+      "maxHp": 110,
+      "maxQi": 53,
+      "attack": 14,
+      "defense": 6
+    },
+    {
+      "realm": "斗之气",
+      "stage": "后期",
+      "required": 8470,
+      "rate": 135,
+      "maxHp": 120,
+      "maxQi": 56,
+      "attack": 16,
+      "defense": 7
+    },
+    {
+      "realm": "斗者",
+      "stage": "前期",
+      "required": 52667,
+      "rate": 200,
+      "maxHp": 130,
+      "maxQi": 59,
+      "attack": 18,
+      "defense": 8
+    },
+    {
+      "realm": "斗者",
+      "stage": "中期",
+      "required": 105335,
+      "rate": 300,
+      "maxHp": 140,
+      "maxQi": 62,
+      "attack": 20,
+      "defense": 9
+    },
+    {
+      "realm": "斗者",
+      "stage": "后期",
+      "required": 197510,
+      "rate": 450,
+      "maxHp": 150,
+      "maxQi": 65,
+      "attack": 22,
+      "defense": 10
+    },
+    {
+      "realm": "斗师",
+      "stage": "前期",
+      "required": 812595,
+      "rate": 900,
+      "maxHp": 160,
+      "maxQi": 68,
+      "attack": 24,
+      "defense": 11
+    },
+    {
+      "realm": "斗师",
+      "stage": "中期",
+      "required": 1625190,
+      "rate": 1350,
+      "maxHp": 170,
+      "maxQi": 71,
+      "attack": 26,
+      "defense": 12
+    },
+    {
+      "realm": "斗师",
+      "stage": "后期",
+      "required": 3047230,
+      "rate": 2025,
+      "maxHp": 180,
+      "maxQi": 74,
+      "attack": 28,
+      "defense": 13
+    }
+  ],
+  "breakthrough": {
+    "斗者": {
+      "inputs": {
+        "凝血草": 20
+      },
+      "pill": "聚气散",
+      "successPpm": 800000,
+      "pityPpm": 100000,
+      "lossPpm": 50000
+    },
+    "斗师": {
+      "inputs": {
+        "聚灵草": 40,
+        "铁锭": 10
+      },
+      "pill": "筑基丹",
+      "successPpm": 750000,
+      "pityPpm": 100000,
+      "lossPpm": 50000
+    }
+  }
+}

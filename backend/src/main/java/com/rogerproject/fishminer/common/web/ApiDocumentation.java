@@ -49,6 +49,8 @@ public class ApiDocumentation {
                 case "/api/characters" -> new ObjectSchema().addProperty("created", new BooleanSchema())
                         .addProperty("snapshot", snapshot());
                 case "/api/arts/learn", "/api/arts/equip" -> new ObjectSchema().addProperty("snapshot", snapshot());
+                case "/api/activities/preview" -> productionFields(new ObjectSchema())
+                        .addProperty("periodMs", new IntegerSchema().format("int64"));
                 default -> null;
             };
             var responses = op.getResponses();
@@ -136,8 +138,17 @@ public class ApiDocumentation {
         return method;
     }
 
+    private static Schema<?> productionFields(Schema<?> schema) {
+        return schema.addProperty("itemCode", new StringSchema().description("成品编号，配方标识使用 targetCode"))
+                .addProperty("skillTier", new IntegerSchema().description("当前技能阶数"))
+                .addProperty("difficultyTier", new IntegerSchema().description("事项难度阶数"))
+                .addProperty("tierSpeedPpm", new IntegerSchema().description("跨阶速度加成，百万分值"))
+                .addProperty("skillXpPpm", new IntegerSchema().description("技能经验倍率，百万分值"));
+    }
+
     private static Schema<?> activityOptions() {
-        return new ArraySchema().items(new ObjectSchema()
+        return new ArraySchema().items(productionFields(new ObjectSchema())
+                          .addProperty("actualPeriodMs", new IntegerSchema().format("int64"))
                         .addProperty("type", new StringSchema())
                         .addProperty("targetCode", new StringSchema().nullable(true))
                         .addProperty("skill", new StringSchema())

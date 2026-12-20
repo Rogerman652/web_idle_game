@@ -64,7 +64,7 @@ public class GameController {
     }
 
     @GetMapping("/activities/preview")
-    @Operation(summary = "按当前快照预览活动", description = "传 type 和 targetCode，修炼可省略目标。test-v8 狩猎返回对应 monster、hunt 和 methodHunts。")
+    @Operation(summary = "按当前快照预览活动", description = "传 type 和 targetCode，修炼可省略目标。test-v9 采集制造附成品编号、技能阶、难度、速度和经验倍率。test-v8 起狩猎返回对应 monster、hunt 和 methodHunts。")
     public ResponseEntity<ApiResponse> preview(@RequestParam MultiValueMap<String,String> params) {
         ObjectNode args = queryArgs(params);
         if (!args.has("targetCode")) args.putNull("targetCode");

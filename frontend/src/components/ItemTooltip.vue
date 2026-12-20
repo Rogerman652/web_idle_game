@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useGame } from '../store'
 import type { Item } from '../types'
-import { sourceOf } from '../activities'
+import { isPowerPill, isSupplyPill, outputOf, sourceOf } from '../activities'
 import { link } from '../navigation'
 import { duration, percent } from '../format'
 import InkIcon from './InkIcon.vue'
@@ -16,6 +16,7 @@ const props = defineProps<{ item: Item }>()
 const s = computed(() => useGame().saved!)
 const growth = computed(() => s.value.attributes.growth)
 const source = computed(() => sourceOf(s.value, props.item.itemCode))
+const routes = computed(() => s.value.availableActivities.filter(t => outputOf(t) === props.item.itemCode))
 const purposes = computed(() => s.value.availableActivities.filter((t) => t.inputs[props.item.itemCode]))
 </script>
 <template>
@@ -31,7 +32,10 @@ const purposes = computed(() => s.value.availableActivities.filter((t) => t.inpu
   <p v-if="item.category === '工具'">
     {{ item.equipSlot }} · 速度 +{{ percent(item.speedPpm) }}，成功率 +{{ percent(item.successPpm) }}
   </p>
-  <p v-if="source">
+  <div class="chips" v-if="routes.length > 1">
+    来源 <RouterLink v-for="t in routes" :key="t.targetCode!" :to="link(t)">{{ t.targetCode }} ↗</RouterLink>
+  </div>
+  <p v-else-if="source">
     来源 · <RouterLink :to="link(source)">{{ source.skill }} {{ source.targetCode }} ↗</RouterLink>
   </p>
   <div class="chips" v-if="purposes.length">
@@ -47,6 +51,13 @@ const purposes = computed(() => s.value.availableActivities.filter((t) => t.inpu
     每次可手动使用 1 颗。
     <RouterLink v-if="!s.hunt" to="/hunting">设置自动用药 →</RouterLink>
     <RouterLink v-else-if="item.itemCode === '回血丹'" to="/hunting">每颗可提供 {{ item.value }} 点狩猎补给 →</RouterLink>
+  </p>
+  <p v-if="item.category === '消耗品' && routes.length > 1">
+    每颗{{ routes[0].effect }}。
+    <template v-if="growth && isPowerPill(item.itemCode)">
+      当前药力 {{ growth.power }} / {{ growth.powerCap }}，丹毒 {{ growth.toxicity }}。超过容量时整批不扣。
+    </template>
+    <RouterLink v-if="isSupplyPill(item.itemCode)" to="/hunting">当前补给 {{ (s.supplyCenti ?? 0) / 100 }} 点 ↗</RouterLink>
   </p>
   <p v-if="item.itemCode === '聚灵丹'">
     <template v-if="growth">

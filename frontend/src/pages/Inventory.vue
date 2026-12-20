@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { isPowerPill, isSupplyPill } from '../activities'
 import { useGame } from '../store'
 import { duration, owned } from '../format'
 import type { Inventory, EquipmentPreview, ImprovementPreview, Item, Attributes } from '../types'
@@ -20,6 +21,7 @@ const result = ref<Inventory>(),
   pick = ref<string>(),
   quantity = ref('1')
 const item = computed(() => game.saved?.inventory.find((i) => i.stackId === pick.value))
+const supplyPill = computed(() => isSupplyPill(item.value?.itemCode ?? ''))
 const verbs = { EQUIP: '穿戴', UNEQUIP: '卸下', DISMANTLE: '分解', PROMOTE: '升品', ENHANCE: '强化' }
 type Action = keyof typeof verbs
 const slots = computed(() => game.saved?.slotEnhancements)
@@ -159,7 +161,7 @@ function filterItems(value: string) {
   </GamePanel>
   <Modal v-if="item" :title="item.name" @close="open()">
     <ItemTooltip :item="item" />
-    <label v-if="!item.slot && (item.category === '装备' || ['聚灵丹', '凝神丹', '悟道果'].includes(item.itemCode))"
+    <label v-if="!item.slot && (item.category === '装备' || supplyPill || isPowerPill(item.itemCode) || ['凝神丹', '悟道果'].includes(item.itemCode))"
       >{{ item.category === '装备' ? '分解数量' : '数量' }}<input inputmode="numeric" pattern="[1-9][0-9]*" v-model="quantity"
     /></label>
     <p v-if="game.error" role="alert">{{ game.error }}</p>
@@ -167,7 +169,7 @@ function filterItems(value: string) {
       v-if="item.category === '消耗品' && !['聚气散', '筑基丹'].includes(item.itemCode)"
       :disabled="game.locked || !/^[1-9][0-9]*$/.test(quantity)"
       @click="commit(true)"
-      >使用</GameButton
+      >{{ supplyPill ? '转为狩猎补给' : '使用' }}</GameButton
     >
     <template v-if="item.equipSlot">
       <div class="chips">

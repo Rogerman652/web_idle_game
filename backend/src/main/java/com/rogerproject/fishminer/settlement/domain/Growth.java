@@ -61,17 +61,22 @@ final class Growth {
     private long value(String field) { return config.path(field).asLong(); }
 
     static long dose(Rules r) {
-        var pill = r.item("聚灵丹");
+        return dose(r, "聚灵丹");
+    }
+
+    static long dose(Rules r, String itemCode) {
+        var pill = r.item(itemCode);
         int decay = Math.max(0, r.s.stageIndex / 3 + 1 - pill.path("tier").asInt());
         return Math.max(1, pill.path("value").asLong() >> decay);
     }
 
     void take(GameState.Stack stack, long count) {
-        long dose = dose(r);
+        long dose = dose(r, stack.itemCode);
+        long toxicity = r.item(stack.itemCode).path("toxicity").asLong(value("toxicityPerPill"));
         long space = new Fraction(value("powerCap")).sub(s.power).div(dose).floor();
         var margin = new Fraction(value("toxicityLimit")).sub(s.toxicity);
         // 上限约束每一颗服用前的状态，恰好到上限还可再服一颗。
-        long tolerated = margin.compareTo(Fraction.ZERO) < 0 ? 0 : 1 + margin.div(value("toxicityPerPill")).floor();
+        long tolerated = margin.compareTo(Fraction.ZERO) < 0 ? 0 : 1 + margin.div(toxicity).floor();
         long limit = Math.min(space, tolerated);
         if (count > limit) {
             throw new GameRejection("CULTIVATION_OVERFLOW", tolerated < space ? "丹毒过高" : "药力容量不足",
@@ -79,7 +84,7 @@ final class Growth {
         }
         r.remove(stack, count);
         s.power = s.power.add(new Fraction(dose).mul(count));
-        s.toxicity = s.toxicity.add(new Fraction(value("toxicityPerPill")).mul(count));
+        s.toxicity = s.toxicity.add(new Fraction(toxicity).mul(count));
     }
 
     Fraction durationMs() {

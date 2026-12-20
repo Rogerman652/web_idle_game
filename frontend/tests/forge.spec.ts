@@ -109,3 +109,25 @@ it('preserves the batch after a rejected fruit use and shows effective study tim
   expect(view.text()).toContain('库存不足')
   expect(view.get<HTMLInputElement>('input[inputmode="numeric"]').element.value).toBe('4')
 })
+
+it('keeps supply pills in storage until the player explicitly transfers a batch', async () => {
+  const pill = { ...spare, name: '回春丹', itemCode: '回春丹', category: '消耗品', quality: null,
+    tier: 2, value: 400, equipSlot: null, stat: null }
+  const { view, act, button } = await setup([pill])
+  const game = useGame()
+  const option = { type: 'CRAFTING' as const, skill: '炼丹', itemCode: '回春丹', targetCode: '回春丹',
+    effect: '背包主动转入 400 点狩猎补给，不自动消耗', unlocked: true, level: 10, periodMs: 90000,
+    inputs: {}, quantity: 1, rareItem: null }
+  game.saved = { ...game.saved!, supplyCenti: 123, availableActivities: [
+    option, { ...option, targetCode: '回春丹·进阶' },
+  ] }
+  await button('回春丹').trigger('click')
+  expect(view.text()).toContain('400 点狩猎补给')
+  expect(view.text()).toContain('当前补给 1.23 点')
+  expect(view.text()).toContain('回春丹·进阶')
+  expect(act).not.toHaveBeenCalled()
+  await view.get('input[inputmode="numeric"]').setValue('2')
+  await button('转为狩猎补给').trigger('click')
+  expect(act).toHaveBeenCalledWith('/inventory/use', { stackId: pill.stackId, quantity: '2' })
+  view.unmount()
+})

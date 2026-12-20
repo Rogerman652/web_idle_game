@@ -21,7 +21,7 @@ public interface GameMapper {
     void clearPreviousMethod(@Param("s") GameState state);
     void saveProgress(@Param("s") GameState state, @Param("skills") String skills,
                       @Param("mastery") String mastery, @Param("arts") String arts,
-                      @Param("recipes") String recipes);
+                      @Param("recipes") String recipes, @Param("gathering") String gathering);
     void saveCombat(@Param("s") GameState state);
     void saveAttempt(@Param("s") GameState state, @Param("a") GameState.Attempt attempt,
                      @Param("result") String result);

@@ -3,17 +3,20 @@ import { computed } from 'vue'
 import type { Option, Preview } from '../types'
 import { useGame } from '../store'
 import { owned, percent } from '../format'
+import { isPowerPill, isSupplyPill, outputOf } from '../activities'
 import { link } from '../navigation'
 import ProgressBar from './ProgressBar.vue'
 
 const props = defineProps<{ item: Option; preview: Preview }>()
 const s = computed(() => useGame().saved!)
-const code = computed(() => props.item.targetCode!)
-const mastery = computed(() => s.value.masteries[code.value])
+const code = computed(() => outputOf(props.item))
+const mastery = computed(() => s.value.masteries[props.item.targetCode!])
 const level = computed(() => mastery.value?.level ?? 1)
 const next = computed(() => props.preview.masteryRewards?.find(r => r.level > level.value))
 const stock = computed(() => s.value.inventory.filter(i => i.itemCode === code.value))
 const worn = computed(() => stock.value.find(i => i.slot))
+const alternatives = computed(() => s.value.availableActivities.filter(t =>
+  t.targetCode !== props.item.targetCode && outputOf(t) === code.value))
 const uses = computed(() => s.value.availableActivities.filter(t => t.inputs?.[code.value]))
 const growth = computed(() => s.value.attributes.growth)
 const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰品: '生命' }
@@ -24,6 +27,13 @@ const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰�
       <strong>背包持有 {{ owned(stock, code) }} 件</strong>
       <RouterLink to="/inventory">背包与装备 →</RouterLink>
     </div>
+    <div v-if="alternatives.length" class="chips">
+      同一成品 · {{ code }}
+      <RouterLink v-for="t in alternatives" :key="t.targetCode!" :to="link(t)">
+        {{ t.targetCode === code ? '查看基础配方' : t.targetCode }} ↗
+      </RouterLink>
+    </div>
+    <p v-if="isSupplyPill(code)">狩猎补给余额 {{ (s.supplyCenti ?? 0) / 100 }} 点。从背包使用后转为补给。</p>
     <p v-if="item.slot">已穿戴 {{ worn?.quantity ?? 0 }} 件 {{ worn?.quality }}</p>
     <template v-if="Object.keys(preview.qualityPpm ?? {}).length">
       <p v-if="s.slotEnhancements">多余装备可分解为炼器精华，用于装备升品和部位强化。</p>
@@ -41,7 +51,7 @@ const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰�
         </tr></tbody>
       </table>
     </template>
-    <p v-if="code === '聚灵丹' && growth">药力 {{ growth.power }} / {{ growth.powerCap }} · 丹毒 {{ growth.toxicity }}。服前丹毒超过 {{ growth.toxicityLimit }} 或容量不足时无法服用。</p>
+    <p v-if="isPowerPill(code) && growth">药力 {{ growth.power }} / {{ growth.powerCap }} · 丹毒 {{ growth.toxicity }}。服前丹毒超过 {{ growth.toxicityLimit }} 或容量不足时无法服用。</p>
     <p v-if="['回血丹','回气丹'].includes(code)">每次可手动使用一颗。<template v-if="code === '回血丹' && s.hunt">也可作为狩猎补给。</template></p>
     <RouterLink v-if="['筑基丹','聚气散'].includes(code)" to="/cultivation">仅在突破时选用，前往修炼 →</RouterLink>
     <div v-if="uses.length" class="chips">用于
@@ -51,7 +61,7 @@ const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰�
     <ProgressBar v-if="mastery && mastery.requiredXp !== '0'" :title="'熟练度 Lv.' + level"
       :value="mastery.xp" :max="mastery.requiredXp" tone="qi" />
     <strong v-else>熟练度 Lv.{{ level }} · {{ mastery ? '已满级' : '尚未练习' }}</strong>
-    <p>每轮积累经验。奖励逐档累加，仅对{{ code }}生效，从下一轮开始计算。</p>
+    <p>每轮积累经验。奖励逐档累加，仅对{{ item.targetCode }}生效，从下一轮开始计算。</p>
     <ol v-if="preview.masteryRewards" class="rewards">
       <li v-for="r in preview.masteryRewards" :key="r.level" :class="{ earned: level >= r.level, next: next === r }">
         <b>Lv.{{ r.level }}</b><span>{{ r.effect }}</span>

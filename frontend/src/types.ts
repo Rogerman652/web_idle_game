@@ -45,7 +45,14 @@ export interface Target {
   type: ActivityType
   targetCode: string | null
 }
-export interface Option extends Target {
+interface ProductionFields {
+  itemCode?: string
+  difficultyTier?: number
+  skillTier?: number
+  tierSpeedPpm?: number
+  skillXpPpm?: number
+}
+export interface Option extends Target, ProductionFields {
   actualPeriodMs?: number
   successPpm?: number
   maxRounds?: string | null
@@ -239,7 +246,7 @@ export interface ImprovementPreview extends EquipmentPreview {
   reason: string
   material: Material
 }
-export interface Preview extends Target {
+export interface Preview extends Target, ProductionFields {
   masteryRewards?: { level: number; effect: string }[]
   masterySpeedPpm?: number
   baseQuantity?: number

@@ -4,7 +4,8 @@ import type { ActivityType } from '../types'
 import { useGame } from '../store'
 import { link } from '../navigation'
 import { names, owned, percent, same } from '../format'
-import { introduction, requirement, seconds, status } from '../activities'
+import ProductionDifficulty from '../components/ProductionDifficulty.vue'
+import { introduction, outputOf, requirement, seconds, status } from '../activities'
 import GamePanel from '../components/GamePanel.vue'
 import InkIcon from '../components/InkIcon.vue'
 import ProgressBar from '../components/ProgressBar.vue'
@@ -53,14 +54,16 @@ const intros: Partial<Record<ActivityType, string>> = {
         <RouterLink v-for="t in section.cards" :key="t.targetCode!" :to="link(t)" class="choice"
           :class="{ running: same(t, s.activity), sealed: !t.unlocked }">
           <div class="choice-title">
-            <InkIcon :code="t.targetCode!" />
+            <InkIcon :code="outputOf(t)" />
             <div><h3>{{ t.targetCode }}</h3>
               <small><template v-if="t.tier">{{ t.tier }} 阶 · </template>{{ t.category === '装备' ? t.slot : t.category || requirement(t) }}</small>
             </div>
           </div>
-          <p>{{ introduction(t) }}</p>
+          <ProductionDifficulty v-if="t.skillTier && t.difficultyTier" :skill="t.skill" :rank="t.skillTier"
+            :difficulty="t.difficultyTier" :unlocked="t.unlocked" />
+          <p>{{ introduction(t, s) }}</p>
           <template v-if="t.skill">
-            <div class="split"><span>持有 {{ owned(s.inventory, t.targetCode!) }}</span>
+            <div class="split"><span>持有 {{ owned(s.inventory, outputOf(t)) }}</span>
               <span>{{ t.actualPeriodMs ? '' : '基础 ' }}{{ seconds(t.actualPeriodMs ?? t.periodMs) }} / 轮</span>
             </div>
             <small v-if="t.maxRounds != null && t.successPpm != null">成功率 {{ percent(t.successPpm) }} · 不计节省 {{ t.maxRounds }} 轮</small>

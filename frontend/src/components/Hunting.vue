@@ -42,6 +42,9 @@ const estimate = computed(() => forecast(props.snapshot, props.hunt, props.now, 
       </RouterLink>
       <span>已开丹余量 {{ (snapshot.supplyCenti ?? 0) / 100 }} 点</span>
     </div>
+    <p v-if="snapshot.availableActivities?.some(t => t.targetCode === '回春丹')">
+      高级恢复丹需在<RouterLink to="/inventory">背包</RouterLink>主动转为补给，未使用的丹药可留作进阶。
+    </p>
     <p>每颗 {{ (snapshot.pillCenti ?? 0) / 100 }} 点，可完成 {{ estimate.rounds }} 轮。补给不足自动停止狩猎。</p>
     <h3>{{ current ? '下一轮起' : '当前搭配' }} · {{ hunt.periodMs / 1000 }} 秒 / 只</h3>
     <p>{{ snapshot.equippedSkill }} Lv.{{ snapshot.arts[snapshot.equippedSkill].level }} 常驻 · 每只消耗

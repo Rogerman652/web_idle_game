@@ -14,8 +14,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlateauPacingTest {
     static final long HOUR = 3_600_000;
     static final GameConfig CONFIG = GameConfig.forTests(Path.of("../game-config"));
-    static final long START = CONFIG.releases().lastKey();
-    static final GameEngine ENGINE = new GameEngine(CONFIG.releases(), () -> 0, 10_000, Draw::sample);
+    static final long START = CONFIG.releases().entrySet().stream()
+            .filter(e -> "test-v8".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
+    static final GameEngine ENGINE = new GameEngine(CONFIG.releases().headMap(START, true), () -> 0, 10_000, Draw::sample);
     static final List<String> SLOTS = List.of("武器", "护甲", "饰品");
     enum Route { IRON, MINE, WOLF, NO_FRUIT, LEGENDARY, FAST }
 

@@ -1,6 +1,9 @@
 import type { Option, Snapshot } from './types'
 import { same } from './format'
 
+export const isSupplyPill = (code: string) => ['回春丹', '生肌丹', '龙血丹', '血玉丹'].includes(code)
+export const isPowerPill = (code: string) => ['聚灵丹', '凝灵丹', '培元丹', '玄灵丹', '天元丹'].includes(code)
+
 const descriptions: Record<string, string> = {
   凝血草: '炼制回血丹等丹药，也是突破斗者的必备药材。',
   聚灵草: '用于炼丹和突破斗师。',
@@ -14,8 +17,17 @@ const descriptions: Record<string, string> = {
   通灵猿: '狩猎获取药草和悟道果，使用悟道果可加快参悟。',
   噬铁兽: '狩猎获取铁矿石、铁锭和装备，为炼器备料。',
 }
-export function introduction(item: Option) {
-  return descriptions[item.targetCode ?? ''] || item.effect || '查看条件与收益'
+export function outputOf(item: Option) {
+  return item.itemCode ?? item.targetCode ?? ''
+}
+export function introduction(item: Option, s?: Snapshot) {
+  const output = outputOf(item)
+  const description = descriptions[output] || item.effect
+  if (description) return description
+  const uses = s?.availableActivities.filter(t => t.inputs?.[output]).map(outputOf)
+  if (!uses?.length) return '查看条件与收益'
+  const names = [...new Set(uses)]
+  return '用于制作' + names.slice(0, 3).join('、') + (names.length > 3 ? '等。' : '。')
 }
 export function requirement(item: Option) {
   if (item.type === 'HUNTING') return item.minStageIndex ? '斗师前期' : '建角开放'

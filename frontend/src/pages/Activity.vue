@@ -5,7 +5,8 @@ import { useGame } from '../store'
 import ActivitySelection from './ActivitySelection.vue'
 import ProductionInfo from '../components/ProductionInfo.vue'
 import GainList from '../components/GainList.vue'
-import { introduction, requirement, seconds, sourceOf } from '../activities'
+import ProductionDifficulty from '../components/ProductionDifficulty.vue'
+import { introduction, outputOf, requirement, seconds, sourceOf } from '../activities'
 import { elapsed } from '../hunting'
 import { link } from '../navigation'
 import type { ActivityType, Preview } from '../types'
@@ -82,12 +83,12 @@ async function start() {
     <RouterLink v-if="type !== 'CULTIVATION'" class="back-link" :to="{ name: route.name! }">← 返回{{ names[type] }}列表</RouterLink>
     <template v-if="selected">
       <div v-if="selected.targetCode" class="work-head">
-        <InkIcon :code="selected.targetCode" />
+        <InkIcon :code="outputOf(selected)" />
         <div>
           <small>{{ requirement(selected) }} · {{ active ? '进行中' : selected.unlocked ? '已解锁' : '未解锁' }}</small>
           <h2>{{ selected.targetCode }} <small v-if="selected.tier">{{ selected.tier }} 阶 {{ selected.slot || selected.category }}</small></h2>
-          <p>{{ introduction(selected) }}</p>
-          <p v-if="preview?.effect && preview.effect !== introduction(selected)">{{ preview.effect }}</p>
+          <p>{{ introduction(selected, s) }}</p>
+          <p v-if="preview?.effect && preview.effect !== introduction(selected, s)">{{ preview.effect }}</p>
         </div>
       </div>
       <p v-else>{{ s.realm }}{{ s.stage }} · 修炼积累修为，小阶段自动进阶，大境界需满足条件后手动突破。</p>
@@ -120,6 +121,13 @@ async function start() {
         <div class="work-block">
           <template v-if="production && preview">
             <div class="pace">
+              <ProductionDifficulty v-if="preview.skillTier && preview.difficultyTier &&
+                  preview.tierSpeedPpm != null && preview.skillXpPpm != null"
+                :skill="selected.skill" :unlocked="selected.unlocked" :rank="preview.skillTier"
+                :difficulty="preview.difficultyTier" :detail="{
+                  speedPpm: preview.tierSpeedPpm, xpPpm: preview.skillXpPpm, periodMs: preview.periodMs,
+                  masteryMaxed: s.masteries[selected.targetCode!]?.requiredXp === '0',
+                }" />
               <small>当前{{ verb }}时间</small>
               <strong>{{ seconds(preview.periodMs) }} / 轮</strong>
               <span>基础 {{ seconds(selected.periodMs) }} · 每轮基础产出 × {{ quantity }}</span>
