@@ -37,7 +37,7 @@ export function introduction(item: Option, s?: Snapshot) {
   return '用于制作' + names.slice(0, 3).join('、') + (names.length > 3 ? '等。' : '。')
 }
 export function requirement(item: Option) {
-  if (item.secret) return item.secret.requirement
+  if (item.secret) return item.secret.lockReason || item.secret.requirement
   if (item.type === 'HUNTING') return item.minStageIndex ? '斗师前期' : '建角开放'
   return item.skill ? item.skill + ' Lv.' + item.level : '已学习'
 }
@@ -50,7 +50,7 @@ export function status(s: Snapshot, item: Option) {
 }
 export function sourceOf(s: Snapshot, code: string) {
   return s.availableActivities.find(t => t.targetCode === code || t.rareItem === code)
-    ?? s.availableActivities.find(t => t.secret?.material === code || t.secret?.reward === code)
+    ?? s.availableActivities.find(t => t.secret?.material === code || t.secret?.reward === code || t.secret?.gear === code)
     ?? s.availableActivities.find(t => t.type === 'HUNTING' &&
       (code === '悟道果' ? t.targetCode === '通灵猿' : t.targetCode === '灰狼' && code in s.monster.drops))
 }

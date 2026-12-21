@@ -9,6 +9,11 @@ export interface Recovery {
   account?: string
 }
 export interface Attributes {
+  combatPower?: number
+  gearPower?: number
+  exploreSpeed?: number
+  sets?: Record<string, number>
+  secretPeriods?: Record<string, number>
   hp: number
   maxHp: number
   qi: number
@@ -43,7 +48,19 @@ export interface Growth {
 export type ActivityType = 'CULTIVATION' | 'GATHERING' | 'CRAFTING' | 'STUDY' | 'HUNTING' | 'SECRET'
 export interface Secret {
   area: string
-  layer: '外围' | '内域' | '核心'
+  layer: string
+  setName?: string
+  targetRealm?: string
+  recommendedPower?: number
+  effectivePower?: number
+  efficiencyPpm?: number
+  minimumPower?: number
+  gear?: string
+  gearChancePpm?: number
+  gearPity?: number
+  gearMisses?: number
+  essence?: number
+  lockReason?: string
   enemy: string
   requirement: string
   periodMs: number
@@ -142,6 +159,7 @@ export interface Art extends Level {
   cooldownMs: number
 }
 export interface Item {
+  setName?: string | null
   stackId: string
   itemCode: string
   name: string

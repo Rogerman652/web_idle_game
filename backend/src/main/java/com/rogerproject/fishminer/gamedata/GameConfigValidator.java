@@ -106,12 +106,15 @@ final class GameConfigValidator {
         var targets = root.path("breakthrough");
         var materials = new HashSet<String>();
         var rewards = new HashSet<String>();
-        require(zones.size() == 9, "秘境层数");
+        boolean gear = root.has("combatRating");
+        require(zones.size() == (gear ? 13 : 9), "秘境层数");
+        if (gear) checkTrials(root, zones);
         for (var entry : zones.properties()) {
             var zone = entry.getValue();
             String layer = zone.path("layer").asText();
             require(entry.getKey().equals(zone.path("area").asText() + "·" + layer)
                     && !zone.path("enemy").asText().isBlank(), "秘境目标");
+            if (gear && !Set.of("外围", "内域", "核心").contains(layer)) continue;
             int stage = switch (layer) {
                 case "外围" -> 8;
                 case "内域" -> 9;
@@ -150,8 +153,95 @@ final class GameConfigValidator {
         }
     }
 
+    private static void checkTrials(JsonNode root, JsonNode zones) {
+        var rating = root.path("combatRating");
+        int x = 0, y = 0;
+        var curve = rating.path("curve");
+        require(curve.isArray() && curve.size() >= 2, "秘境效率曲线");
+        for (var point : curve) {
+            require(point.size() == 2 && point.path(0).isInt() && point.path(1).isInt()
+                    && point.get(0).asInt() > x && point.get(1).asInt() > y, "效率须递增");
+            x = point.get(0).asInt();
+            y = point.get(1).asInt();
+        }
+        require(curve.get(0).get(1).asInt() == ONE / 4 && y == 2 * ONE, "秘境效率上下限");
+        var gear = object(object(root, "gearSets"), "三元玄灵");
+        require(gear.path("items").size() == 6 && gear.path("bonuses").size() == 3, "套装数量");
+        int step = 2;
+        for (var bonus : gear.path("bonuses")) {
+            range(bonus, "pieces", step, step);
+            switch (step) {
+                case 2 -> positive(bonus, "attack");
+                case 4 -> positive(bonus, "defense", "maxHp");
+                case 6 -> positive(bonus, "power");
+            }
+            step += 2;
+        }
+        var weights = gear.path("qualityPpm");
+        var costs = gear.path("promoteCost");
+        var refunds = gear.path("essence");
+        require(weights.size() == 5 && costs.size() == 4 && refunds.size() == 5, "套装经济档位");
+        long sum = 0;
+        for (int i = 0; i < 5; i++) {
+            require(weights.path(i).isInt() && weights.path(i).asInt() > 0
+                    && refunds.path(i).isInt() && refunds.get(i).asInt() > 0, "套装品质");
+            sum += weights.get(i).asLong();
+            if (i > 0) {
+                long delta = refunds.get(i).asLong() - refunds.get(i - 1).asLong();
+                require(delta > 0 && costs.path(i - 1).isInt() && costs.get(i - 1).asLong() > delta, "套装升品套利");
+            }
+        }
+        require(sum == ONE, "套装品质概率");
+        var pieces = new HashSet<String>();
+        var slots = new HashSet<String>();
+        for (var value : gear.path("items")) {
+            String name = value.asText();
+            var item = object(root.path("items"), name);
+            require("三元玄灵".equals(item.path("setName").asText()) && "装备".equals(item.path("category").asText())
+                    && item.path("tier").asInt() == 4 && !root.path("recipes").has(name)
+                    && slots.add(item.path("slot").asText()) && pieces.add(name), "套装部位与来源");
+        }
+        var seal = root.at("/breakthrough/斗灵");
+        positive(seal, "sealCount");
+        require("三元试炼印记".equals(seal.path("seal").asText()) && root.path("items").has("三元试炼印记")
+                && !root.at("/breakthrough/大斗师").has("seal"), "试炼印记");
+        var layers = new HashSet<>(Set.of("熔岩深谷", "石林遗迹", "灵雾森林"));
+        int bosses = 0;
+        for (var z : zones) {
+            String layer = z.path("layer").asText();
+            if ("外围".equals(layer)) {
+                require(!z.has("recommendedPower") && !z.has("gearChancePpm") && !z.has("minimumPower"), "保留外围");
+                continue;
+            }
+            positive(z, "recommendedPower", "periodMs", "attack", "referenceHp", "minSupply");
+            require(z.path("weights").size() == 3, "战力权重");
+            for (var w : z.path("weights")) require(w.isInt() && w.asInt() > 0, "战力权重");
+            if ("核心".equals(layer)) {
+                require(!z.has("gearChancePpm") && !z.has("minimumPower"), "核心奖励");
+                continue;
+            }
+            require("三元玄灵".equals(z.path("setName").asText()), "秘境套装");
+            range(z, "gearChancePpm", 1, ONE);
+            if (z.has("minimumPower")) {
+                bosses++;
+                positive(z, "minimumPower", "essence");
+                range(z, "minStageIndex", 11, 11);
+                require(z.path("requireFull").asBoolean() && !z.has("gear") && !z.has("reward")
+                        && "斗灵".equals(z.path("targetRealm").asText())
+                        && seal.path("seal").equals(z.path("material")), "试炼解锁与掉落");
+            } else {
+                range(z, "minStageIndex", 9, 9);
+                positive(z, "gearPity");
+                require(z.path("requireFull").isBoolean() && !z.path("requireFull").asBoolean() && !z.has("material")
+                        && (layer.equals("内域") || layers.remove(layer) && !z.has("reward"))
+                        && pieces.remove(z.path("gear").asText()), "定向装备来源");
+            }
+        }
+        require(bosses == 1 && pieces.isEmpty() && layers.isEmpty(), "套装与试炼不可达");
+    }
+
     private static boolean secretVersion(JsonNode root) {
-        return "test-v10".equals(root.path("version").asText());
+        return Set.of("test-v10", "test-v11").contains(root.path("version").asText());
     }
 
     private static boolean difficulty(JsonNode root) {
@@ -358,7 +448,9 @@ final class GameConfigValidator {
 
     private static void checkForge(JsonNode root, Set<String> reachable) {
         require("材料".equals(root.at("/items/炼器精华/category").asText()), "炼器精华");
-        for (String code : List.of("铁剑", "铁甲", "狼牙坠")) {
+        var basic = root.has("combatRating") ? List.of("铁剑", "铁甲", "狼牙坠", "铁盔", "铁戒", "铁靴")
+                : List.of("铁剑", "铁甲", "狼牙坠");
+        for (String code : basic) {
             var recipe = root.path("recipes").path(code);
             require(reachable.contains(code) && "炼器".equals(recipe.path("skill").asText())
                     && code.equals(recipe.path("item").asText()) && recipe.path("quantity").asInt() == 1
@@ -401,6 +493,15 @@ final class GameConfigValidator {
         }
         require(sum == ONE, "品质概率之和");
         var items = object(root, "items");
+        boolean six = "test-v11".equals(root.path("version").asText());
+        var slots = six ? Set.of("武器", "护甲", "头盔", "战靴", "戒指", "项链") : Set.of("武器", "护甲", "饰品");
+        if (six) {
+            var rating = object(root, "combatRating");
+            positive(rating, "helmetHp", "ringSkillPpm", "neckEfficiencyPpm", "attackWeight", "defenseWeight", "hpWeight");
+            Set<String> configured = new HashSet<>();
+            rating.path("slots").forEach(slot -> require(configured.add(slot.asText()), "重复装备部位"));
+            require(configured.equals(slots), "六部位");
+        }
         for (var entry : items.properties()) {
             require(!entry.getKey().isBlank(), "物品编号");
             var item = entry.getValue();
@@ -408,8 +509,10 @@ final class GameConfigValidator {
                 case "消耗品" -> positive(item, "tier", "value");
                 case "装备" -> {
                     positive(item, "tier", "value");
-                    require(Set.of("武器", "护甲", "饰品").contains(item.path("slot").asText()), "装备部位");
-                    require(Set.of("attack", "defense", "maxHp").contains(item.path("stat").asText()), "装备属性");
+                    require(slots.contains(item.path("slot").asText()), "装备部位");
+                    require(six && "战靴".equals(item.path("slot").asText())
+                            ? "exploreSpeed".equals(item.path("stat").asText())
+                            : Set.of("attack", "defense", "maxHp").contains(item.path("stat").asText()), "装备属性");
                 }
                 case "工具" -> {
                     positive(item, "tier", "level");

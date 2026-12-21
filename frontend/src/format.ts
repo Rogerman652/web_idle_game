@@ -1,7 +1,14 @@
 import type { ActivityType, Target, Item, Attributes, EquipmentPreview } from './types'
 
+export function battleSlots(levels?: Record<string, number>) {
+  return levels && '项链' in levels
+    ? ['武器', '头盔', '护甲', '战靴', '戒指', '项链'] : ['武器', '护甲', '饰品']
+}
+
 export function equipmentChanges(p: EquipmentPreview) {
   const labels: Partial<Record<keyof Attributes, string>> = {
+    combatPower: '综合战力',
+    exploreSpeed: '探索提速（%）',
     maxHp: '生命上限',
     maxQi: '斗气上限',
     attack: '攻击',

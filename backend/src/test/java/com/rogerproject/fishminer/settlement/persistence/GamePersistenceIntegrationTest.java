@@ -507,6 +507,13 @@ class GamePersistenceIntegrationTest {
                 stack.quantity = input.getValue().asLong();
                 state.inventory.add(stack);
             }
+            if (index == 11) {
+                assertEquals(false, engine.execute(state, "breakthrough/preview", json.createObjectNode()).get("available"));
+                var seal = new GameState.Stack();
+                seal.itemCode = "三元试炼印记";
+                seal.quantity = 10;
+                state.inventory.add(seal);
+            }
             // 固定两次有效尝试的随机序列，先失败再成功，每次都从持久化的预览恢复。
             for (int i = 0; i < 2; i++) {
                 var plan = engine.execute(state, "breakthrough/preview", json.createObjectNode());
@@ -522,6 +529,8 @@ class GamePersistenceIntegrationTest {
                 repository.save(state);
                 state = repository.find(id, true);
                 assertEquals(i == 0 ? 1 : 0, state.failures);
+                assertEquals(index == 11 && i == 0 ? 10 : 0, state.inventory.stream()
+                        .filter(st -> "三元试炼印记".equals(st.itemCode)).mapToLong(st -> st.quantity).sum());
                 assertEquals(i == 0 ? 1 : 0, state.inventory.stream().filter(st -> crystal.equals(st.itemCode))
                         .mapToLong(st -> st.quantity).sum());
                 assertEquals(result.get("success"), engine.execute(state, "breakthrough/confirm", args).get("success"));
@@ -529,6 +538,39 @@ class GamePersistenceIntegrationTest {
             assertEquals(index + 1, state.stageIndex);
             assertEquals(0, db.queryForObject("SELECT failures FROM breakthrough_progress WHERE character_id=? AND target_id=?",
                     Integer.class, state.characterId, realm));
+        });
+    }
+
+    @Test
+    void equipmentPitySurvivesReloadRollbackAndAnotherWorld() {
+        transactions.executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID id = player(), other = UUID.randomUUID();
+            db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
+            create(id, other);
+            var state = create(id, world);
+            assertTrue(engine.advance(state, config.releases().lastKey()));
+            state.stageIndex = 9;
+            state.supplyCenti = 100000;
+            state.secretMisses.put("赤焰玄灵剑", 29);
+            engine.execute(state, "activities/start", json.createObjectNode()
+                    .put("type", "SECRET").put("targetCode", "赤焰地窟·熔岩深谷"));
+            state.stateVersion++;
+            repository.save(state);
+            var loaded = repository.find(id, true);
+            assertTrue(loaded.activity.huntRound.gearRoll());
+            assertEquals(29, loaded.secretMisses.get("赤焰玄灵剑"));
+            long end = loaded.settledAtMs + loaded.activity.huntRound.periodMs();
+            assertTrue(engine.advance(loaded, end));
+            loaded.stateVersion++;
+            repository.save(loaded);
+            var after = repository.find(id, true);
+            assertTrue(after.secretMisses.isEmpty());
+            assertTrue(engine.advance(after, end));
+            assertEquals(1, after.inventory.stream().filter(i -> "赤焰玄灵剑".equals(i.itemCode) && i.quality != null)
+                    .mapToLong(i -> i.quantity).sum());
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM inventory_stack WHERE world_id=? AND item_id=?",
+                    Integer.class, other, "赤焰玄灵剑"));
         });
     }
 
@@ -541,7 +583,7 @@ class GamePersistenceIntegrationTest {
             assertTrue(engine.advance(state, cut));
             state.stageIndex = 11;
             state.failures = 1;
-            state.supplyCenti = 10000;
+            state.supplyCenti = 100000;
             state.secretMisses.put("地火淬体果", 59);
             state.temperUses.put("石髓液", 2);
             engine.execute(state, "activities/start",
@@ -556,8 +598,8 @@ class GamePersistenceIntegrationTest {
             transactions.executeWithoutResult(tx -> {
                 var state = repository.find(owner, true);
                 assertEquals(1, state.failures);
-                assertEquals(1440000, state.activity.huntRound.periodMs());
-                assertTrue(engine.advance(state, cut + 1440000));
+                assertEquals(4800000, state.activity.huntRound.periodMs());
+                assertTrue(engine.advance(state, cut + 4800000));
                 state.stateVersion++;
                 repository.save(state);
             });

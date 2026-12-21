@@ -223,3 +223,27 @@ it('keeps supply pills in storage until the player explicitly transfers a batch'
   expect(act).toHaveBeenCalledWith('/inventory/use', { stackId: pill.stackId, quantity: '2' })
   view.unmount()
 })
+
+it('keeps the best set piece and requires another click before losing the last copy', async () => {
+  const item = { ...spare, setName: '三元玄灵', tier: 4, itemCode: '赤焰玄灵剑', name: '赤焰玄灵剑' }
+  const better = { ...item, stackId: 'c', quality: '史诗', quantity: '1' }
+  const { view: bag, query, act } = await setup([item, better])
+  bag.unmount()
+  useGame().saved!.attributes.combatPower = 9900
+  query.mockResolvedValue({ returns: { 炼器精华: '30' } })
+  const view = mount(ForgeDismantle)
+  const button = (text: string) => view.findAll('button').find(b => b.text().includes(text))!
+  await view.get('[aria-label="筛选套装"]').setValue('三元玄灵')
+  await button('选择重复装备').trigger('click')
+  await flushPromises()
+  expect(query).toHaveBeenLastCalledWith('/equipment/dismantle-batch/preview',
+    { items: [{ stackId: 'b', quantity: '3' }] }, 'POST')
+  await button('选择史诗').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('将分解最后一件赤焰玄灵剑')
+  await button('确认分解').trigger('click')
+  expect(act).not.toHaveBeenCalled()
+  await button('再次确认分解').trigger('click')
+  expect(act).toHaveBeenCalledTimes(1)
+  view.unmount()
+})

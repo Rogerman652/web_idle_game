@@ -71,7 +71,8 @@ public final class GameEngine {
                 .contains(state.configVersion) && "test-v8".equals(next)
                 || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6", "test-v7", "test-v8")
                 .contains(state.configVersion) && "test-v9".equals(next)
-                || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]");
+                || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
+                || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)");
     }
 
     // 旧档已结算的区间不重放。跨入周期版时丢弃未完成的战场，保留计数和累计收益。
@@ -92,6 +93,13 @@ public final class GameEngine {
             for (var p : s.arts.values()) {
                 if (p.level < 10) p.xp = p.xp.mul(Progression.artRequired(next, p.level))
                         .div(Progression.artRequired(old, p.level));
+            }
+        }
+        if (next.has("combatRating") && !old.has("combatRating")) {
+            Integer level = s.slotEnhancements.remove("饰品");
+            if (level != null) s.slotEnhancements.put("项链", level);
+            for (var item : s.inventory) {
+                if ("饰品".equals(item.slot)) item.slot = "项链";
             }
         }
         s.configVersion = next.path("version").asText();
@@ -166,7 +174,9 @@ public final class GameEngine {
     /** M1 存档可能缺少成长明细。只补齐缺失的记录，不重置经验或补发工具。 */
     public void initializeProgress(GameState s) {
         JsonNode c = rules(s).c;
-        if (c.has("enhancements")) {
+        if (c.has("combatRating")) {
+            for (var slot : c.at("/combatRating/slots")) s.slotEnhancements.putIfAbsent(slot.asText(), 0);
+        } else if (c.has("enhancements")) {
             for (var slot : List.of("武器", "护甲", "饰品")) s.slotEnhancements.putIfAbsent(slot, 0);
         }
         c.path("base").path("tools").fieldNames()

@@ -70,7 +70,9 @@ final class Methods {
         if (!learn) {
             if (!s.arts.containsKey(name)) throw rejected("尚未学习该功法");
             s.equippedMethod = name;
-            new Rules(s, r.c, r.draw).clamp();
+            var updated = new Rules(s, r.c, r.draw);
+            updated.clamp();
+            if (s.activity != null && "SECRET".equals(s.activity.type)) updated.checkEnd();
             return;
         }
         if (s.arts.containsKey(name)) throw rejected("已学习该功法");

@@ -17,6 +17,19 @@ const amount = (item: string) => Number(owned(props.snapshot.inventory, item))
       </span>
       <small>与狩猎共用补给，余额不足时自动使用回血丹。切换放弃未完成的轮次，保底保留。</small>
     </div>
+    <section v-if="zone.recommendedPower">
+      <h3>有效战力 {{ zone.effectivePower }} · 推荐 {{ zone.recommendedPower }}</h3>
+      <p>下轮探索效率 {{ percent(zone.efficiencyPpm!) }} · 换装后下轮生效</p>
+      <p v-if="zone.minimumPower">需穿齐{{ zone.setName }}六件且战力达到 {{ zone.minimumPower }}。卸下套装会中止试炼。</p>
+      <p v-if="zone.lockReason" class="danger">{{ zone.lockReason }}</p>
+      <RouterLink to="/inventory">查看装备 →</RouterLink>
+    </section>
+    <section v-if="zone.gearChancePpm">
+      <h3>{{ zone.setName }} · {{ zone.gear || '随机部位' }}</h3>
+      <p>每轮 {{ percent(zone.gearChancePpm) }} 掉落 1 件 · 品质随机，可重复获取</p>
+      <p v-if="zone.gearPity">最多再探索 {{ zone.gearPity - (zone.gearMisses ?? 0) }} 轮必得装备</p>
+      <p v-if="zone.essence">每轮另得炼器精华 ×{{ zone.essence }}</p>
+    </section>
     <template v-if="zone.material">
       <h3>每轮必得 {{ zone.material }} ×1</h3>
       <ProgressBar title="破境材料" :value="amount(zone.material)" :max="zone.required" />

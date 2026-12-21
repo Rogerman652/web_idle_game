@@ -23,6 +23,10 @@ const effects: Record<string, string> = {
     <div class="overline">默认世界</div>
     <h1>{{ s.name }}</h1>
     <p>{{ s.realm }} · {{ s.stage }}</p>
+    <p v-if="a.combatPower" class="pace"><strong>综合战力 {{ a.combatPower }}</strong>
+      <span>装备贡献 +{{ a.gearPower }} · 战靴提速 {{ a.exploreSpeed }}%</span>
+      <RouterLink to="/inventory">查看装备 →</RouterLink>
+    </p>
     <RouterLink class="button primary" to="/cultivation">前往修炼 →</RouterLink>
   </GamePanel>
   <GamePanel title="人物属性">

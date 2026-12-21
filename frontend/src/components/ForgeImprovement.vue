@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import SecretComparison from './SecretComparison.vue'
 import { computed, ref, watch } from 'vue'
 import { useGame } from '../store'
-import { equipmentChanges } from '../format'
+import { battleSlots, equipmentChanges } from '../format'
 import type { ImprovementPreview, Item } from '../types'
 import GamePanel from './GamePanel.vue'
 import GameButton from './GameButton.vue'
@@ -17,7 +18,7 @@ const worn = computed(() => gear.value.filter(i => i.slot))
 const spare = computed(() => gear.value.filter(i => !i.slot))
 const selected = ref(props.stackId)
 const item = computed(() => (props.enhance ? worn : gear).value.find(i => i.stackId === selected.value))
-const slots = computed(() => ['武器', '护甲', '饰品'].map(slot => ({
+const slots = computed(() => battleSlots(s.value.slotEnhancements).map(slot => ({
   slot, level: s.value.slotEnhancements?.[slot] ?? 0, piece: worn.value.find(i => i.slot === slot),
 })))
 const preview = ref<ImprovementPreview>()
@@ -98,6 +99,7 @@ async function confirm() {
               <span v-if="enhance">需要炼器 Lv.{{ preview.requiredLevel }}</span>
               <span>计入部位强化后，单件加成 +{{ preview.value }} → +{{ preview.nextValue }}</span>
               <span v-if="item.slot">{{ equipmentChanges(preview) || '取整后角色属性不变' }}</span>
+              <SecretComparison :preview="preview" />
             </div>
             <ProgressBar title="炼器精华（持有 / 所需）" :value="preview.material.owned" :max="preview.material.required" />
             <div v-if="preview.material.shortage !== '0'" class="split">

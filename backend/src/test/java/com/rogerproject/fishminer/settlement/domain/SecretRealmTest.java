@@ -21,7 +21,7 @@ class SecretRealmTest {
     private static final long HOUR = 3_600_000;
     private int roll = 999999;
     private final Draw draw = (seed, number, key) -> roll;
-    private final GameEngine engine = new GameEngine(CONFIG.releases(), () -> 0L, 10000, draw);
+    private final GameEngine engine = new GameEngine(CONFIG.releases().headMap(CUT, true), () -> 0L, 10000, draw);
     private final GameState state = engine.newGame(CUT);
     private final Rules rules = new Rules(state, CONFIG.version("test-v10"), draw);
 
@@ -151,7 +151,7 @@ class SecretRealmTest {
         assertEquals(1, state.secretMisses.get("石髓液"));
         explore("青木灵谷·核心");
         var split = JSON.convertValue(state, GameState.class);
-        var batches = new GameEngine(CONFIG.releases(), () -> 0L, 7, draw);
+        var batches = new GameEngine(CONFIG.releases().headMap(CUT, true), () -> 0L, 7, draw);
         advance(24 * HOUR - 1);
         assertEquals(0, rules.owned("长生灵果"));
         advance(1);

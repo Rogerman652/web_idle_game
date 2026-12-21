@@ -1,5 +1,6 @@
 package com.rogerproject.fishminer.settlement.domain;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigInteger;
 import java.util.*;
 import com.rogerproject.fishminer.settlement.domain.GameState.HuntRound;
@@ -21,22 +22,29 @@ final class Hunting {
         var zone = r.c.path("secrets").path(name);
         boolean secret = !zone.isMissingNode();
         var enemy = secret ? zone : r.c.path("monsters").path(name);
-        long speed = r.bonus("speedPpm", r.methodLevel()) + r.passive("speedPpm") + r.insight("speedPpm");
-        long duration = new Fraction(enemy.path("periodMs").asLong())
-                .mul(enemy.path("referenceAttack").asLong()).div(r.stat("attack"))
-                .mul(r.c.at("/arts/碎石掌/multiplierPpm").asLong()).div(r.skill().get("effectPpm"))
-                .mul(PPM).div(PPM + speed).ceil();
-        long damage = Math.max(0, enemy.path("attack").asLong() - r.stat("defense"));
-        Fraction cost = new Fraction(damage).mul(enemy.path("referenceHp").asLong())
-                .div(r.stat("maxHp")).sub(new Fraction(r.passive("reduction")));
-        long cents = cost.compareTo(Fraction.ZERO) <= 0 ? 0 : cost.mul(100)
-                .mul(PPM - r.passive("savingPpm")).div(PPM + r.passive("efficiencyPpm")).ceil();
-        duration = Math.max(duration, enemy.path("minPeriodMs").asLong());
-        cents = Math.max(cents, 100 * enemy.path("minSupply").asLong());
-        if (secret) {
-            return new HuntRound(Math.min(duration, zone.path("periodMs").asLong()), cents,
-                    0, Map.of(), 0, null, null);
+        var gear = zone.has("recommendedPower") ? r.rating() : null;
+        long rate = gear == null ? PPM : gear.efficiency(zone);
+        long duration;
+        if (gear != null) {
+            duration = gear.period(zone, rate);
+        } else {
+            long speed = r.bonus("speedPpm", r.methodLevel()) + r.passive("speedPpm") + r.insight("speedPpm");
+            duration = new Fraction(enemy.path("periodMs").asLong())
+                    .mul(enemy.path("referenceAttack").asLong()).div(r.stat("attack"))
+                    .mul(r.c.at("/arts/碎石掌/multiplierPpm").asLong()).div(r.skill().get("effectPpm"))
+                    .mul(PPM).div(PPM + speed).ceil();
+            duration = Math.max(duration, enemy.path("minPeriodMs").asLong());
+            if (secret) duration = Math.min(duration, zone.path("periodMs").asLong());
         }
+        var stats = gear != null ? gear : r.rating();
+        long damage = Math.max(0, enemy.path("attack").asLong() - r.stat("defense", stats));
+        Fraction cost = new Fraction(damage).mul(enemy.path("referenceHp").asLong())
+                .div(r.stat("maxHp", stats)).sub(new Fraction(r.passive("reduction")));
+        long utilization = PPM + r.passive("efficiencyPpm") + (gear == null ? 0 : gear.efficiencyBonus());
+        long cents = cost.compareTo(Fraction.ZERO) <= 0 ? 0 : cost.mul(100)
+                .mul(PPM - r.passive("savingPpm")).div(utilization).mul(PPM).div(Math.min(rate, PPM)).ceil();
+        cents = Math.max(cents, 100 * enemy.path("minSupply").asLong());
+        if (secret) return new HuntRound(duration, cents, 0, Map.of(), 0, null, null, zone.has("gearChancePpm"));
         var drops = new LinkedHashMap<String,Long>();
         for (var e : enemy.path("drops").properties()) {
             String item = e.getKey();
@@ -98,8 +106,23 @@ final class Hunting {
         for (String key : List.of("area", "layer", "enemy", "requirement", "material", "reward")) {
             data.put(key, zone.path(key).asText(""));
         }
-        data.put("required", r.c.path("breakthrough").path(zone.path("targetRealm").asText())
-                .path("inputs").path(material).asInt());
+        var target = r.c.path("breakthrough").path(zone.path("targetRealm").asText());
+        data.put("required", zone.has("minimumPower") ? target.path("sealCount").asInt()
+                : target.path("inputs").path(material).asInt());
+        if (r.c.has("combatRating")) {
+            for (String key : List.of("gear", "setName", "targetRealm")) data.put(key, zone.path(key).asText(""));
+            for (String key : List.of("gearChancePpm", "gearPity", "minimumPower", "essence")) {
+                data.put(key, zone.path(key).asInt());
+            }
+            data.put("gearMisses", s.secretMisses.getOrDefault(zone.path("gear").asText(), 0));
+            data.put("lockReason", r.secretLock(zone));
+            if (zone.has("recommendedPower")) {
+                var gear = r.rating();
+                data.put("recommendedPower", zone.path("recommendedPower").asInt());
+                data.put("effectivePower", gear.power(zone.path("weights")));
+                data.put("efficiencyPpm", gear.efficiency(zone));
+            }
+        }
         data.put("periodMs", round.periodMs());
         data.put("costCenti", round.costCenti());
         data.put("chancePpm", zone.path("chancePpm").asInt());
@@ -108,9 +131,41 @@ final class Hunting {
         return data;
     }
 
+    private void equipmentDrop(String code, JsonNode zone) {
+        var set = r.c.path("gearSets").path(zone.path("setName").asText());
+        String item = zone.path("gear").asText("");
+        boolean targeted = !item.isEmpty();
+        int attempt = s.secretMisses.getOrDefault(item, 0) + 1;
+        if (!targeted) r.give("炼器精华", zone.path("essence").asLong(), 0, true);
+        if ((!targeted || attempt < zone.path("gearPity").asInt()) && !hit("gear:" + code, zone.path("gearChancePpm").asLong())) {
+            if (targeted) s.secretMisses.put(item, attempt);
+            return;
+        }
+        var a = s.activity;
+        if (targeted) s.secretMisses.remove(item);
+        else {
+            var pieces = set.path("items");
+            int slot = (int) (r.draw.roll(a.seed, a.eventNo, "slot:" + code) * (long) pieces.size() / PPM);
+            item = pieces.get(slot).asText();
+        }
+        long draw = r.draw.roll(a.seed, a.eventNo, "quality:" + code);
+        int index = 0;
+        for (var weight : set.path("qualityPpm")) {
+            draw -= weight.asLong();
+            if (draw < 0) {
+                r.give(item, 1, index, true);
+                return;
+            }
+            index++;
+        }
+        throw new IllegalStateException("套装品质概率不完整");
+    }
+
     private void explore(String code) {
         var zone = r.c.path("secrets").path(code);
         if (zone.has("material")) r.give(zone.path("material").asText(), 1, 0, true);
+        // 旧档在途轮尚未开启装备判定，跨版本结轮不能补抽。
+        if (s.activity.huntRound.gearRoll()) equipmentDrop(code, zone);
         if (!zone.has("reward")) return;
         String item = zone.path("reward").asText();
         int left = r.item(item).path("limit").asInt() - s.temperUses.getOrDefault(item, 0);

@@ -178,19 +178,30 @@ final class Rules {
         return st.value * (PPM + bonus) / PPM;
     }
 
-    long stat(String key) { return stat(key, null, null, 0); }
+    CombatRating rating() {
+        return c.has("combatRating") ? new CombatRating(this, null, null, 0, false) : null;
+    }
 
-    private long stat(String key, Stack omit, Stack wear, int wearLevel) {
+    long stat(String key) { return stat(key, rating()); }
+
+    long stat(String key, CombatRating gear) { return stat(key, null, null, 0, gear); }
+
+    private long stat(String key, Stack omit, Stack wear, int wearLevel, CombatRating gear) {
         long n = stage().path(key).asLong();
         for (var entry : s.temperUses.entrySet()) {
             var item = item(entry.getKey());
             if (key.equals(item.path("temperStat").asText())) n += item.path("value").asLong() * entry.getValue();
         }
-        for (Stack st : s.inventory) {
-            if (st.slot != null && st != omit && key.equals(st.stat)) n += contribution(st, enhancement(st));
-        }
-        if (wear != null && key.equals(wear.stat)) n += contribution(wear, wearLevel);
         long ratio = PPM + bonus(key, methodLevel()) + insight(key);
+        if (gear != null) {
+            n += gear.fixed(key);
+            ratio += gear.bonus(key);
+        } else {
+            for (Stack st : s.inventory) {
+                if (st.slot != null && st != omit && key.equals(st.stat)) n += contribution(st, enhancement(st));
+            }
+            if (wear != null && key.equals(wear.stat)) n += contribution(wear, wearLevel);
+        }
         if (key.equals("maxHp") || key.equals("defense")) ratio += talent("根骨") * 10_000L;
         return n * ratio / PPM;
     }
@@ -214,7 +225,11 @@ final class Rules {
 
     Map<String,Object> attributes(Stack omit, Stack wear, int wearLevel) {
         Map<String,Object> m = new LinkedHashMap<>();
-        for (var key : List.of("maxHp", "maxQi", "attack", "defense")) m.put(key, stat(key, omit, wear, wearLevel));
+        var gear = c.has("combatRating") ? new CombatRating(this, omit, wear, wearLevel, false) : null;
+        for (var key : List.of("maxHp", "maxQi", "attack", "defense")) {
+            m.put(key, stat(key, omit, wear, wearLevel, gear));
+        }
+        if (gear != null) gear.describe(m);
         m.put("hp", Math.min(s.hp, (Long) m.get("maxHp")));
         m.put("qi", Math.min(s.qi, (Long) m.get("maxQi")));
         m.put("attackIntervalMs", c.path("base").path("attackIntervalMs").asInt());
@@ -262,10 +277,7 @@ final class Rules {
     boolean unlocked(Target t) {
         if ("SECRET".equals(t.type)) {
             var zone = c.path("secrets").path(t.targetCode);
-            int min = zone.path("minStageIndex").asInt();
-            // 同境失败次数只可能在首次圆满之后出现，修为回落不重新锁定。
-            return s.stageIndex > min || s.stageIndex == min
-                    && (!zone.path("requireFull").asBoolean() || full() || s.failures > 0);
+            return secretLock(zone).isEmpty();
         }
         if ("HUNTING".equals(t.type)) {
             return s.stageIndex >= c.path("monsters").path(t.targetCode).path("minStageIndex").asInt();
@@ -274,6 +286,14 @@ final class Rules {
         var def = recipe(t);
         return s.skills.getOrDefault(def.path("skill").asText(), new Progress()).level >= def.path("level").asInt()
                 && (!def.path("scroll").asBoolean() || s.learnedRecipes.contains(t.targetCode));
+    }
+
+    String secretLock(JsonNode zone) {
+        int min = zone.path("minStageIndex").asInt();
+        // 同境失败次数只可能在首次圆满之后出现，修为回落不重新锁定。
+        if (s.stageIndex < min || s.stageIndex == min && zone.path("requireFull").asBoolean()
+                && !full() && s.failures == 0) return "需达到" + zone.path("requirement").asText();
+        return zone.has("minimumPower") ? rating().requirement(zone) : "";
     }
 
     boolean same(Target t) {
@@ -288,7 +308,7 @@ final class Rules {
         if (!valid(t)) return "目标已下架";
         if (!unlocked(t)) {
             return switch (t.type) {
-                case "SECRET" -> "需达到" + c.path("secrets").path(t.targetCode).path("requirement").asText();
+                case "SECRET" -> secretLock(c.path("secrets").path(t.targetCode));
                 case "HUNTING" -> "需达到斗师前期";
                 default -> "技能等级或配方尚未解锁";
             };

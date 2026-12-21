@@ -3,7 +3,7 @@ import { computed, watch } from 'vue'
 import type { ActivityType, Option } from '../types'
 import { useGame } from '../store'
 import { link } from '../navigation'
-import { names, owned, percent, same } from '../format'
+import { battleSlots, names, owned, percent, same } from '../format'
 import ProductionDifficulty from '../components/ProductionDifficulty.vue'
 import { introduction, outputOf, requirement, seconds, status } from '../activities'
 import GamePanel from '../components/GamePanel.vue'
@@ -47,7 +47,7 @@ const intros: Partial<Record<ActivityType, string>> = {
           :value="section.level.xp" :max="section.level.requiredXp" />
       </template>
       <div v-if="forge === '装备'" class="chips filters">
-        <button v-for="name in ['全部', '武器', '护甲', '饰品']" :key="name"
+        <button v-for="name in ['全部', ...battleSlots(s.slotEnhancements)]" :key="name"
           :aria-pressed="category === name" @click="category = name">{{ name }}</button>
       </div>
       <div class="choices">

@@ -19,7 +19,7 @@ const alternatives = computed(() => s.value.availableActivities.filter(t =>
   t.targetCode !== props.item.targetCode && outputOf(t) === code.value))
 const uses = computed(() => s.value.availableActivities.filter(t => t.inputs?.[code.value]))
 const growth = computed(() => s.value.attributes.growth)
-const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰品: '生命' }
+const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰品: '生命', 项链: '生命', 戒指: '攻击', 头盔: '防御', 战靴: '探索提速（%）' }
 </script>
 <template>
   <div class="work-block">

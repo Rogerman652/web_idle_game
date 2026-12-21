@@ -161,7 +161,7 @@ final class GameView {
             var def = config.path("items").path(i.itemCode);
             return fields("stackId", i.stackId, "itemCode", i.itemCode, "name", i.itemCode,
                 "category", category(i), "quantity", Long.toString(i.quantity), "slot", i.slot,
-                "equipSlot", def.path("slot").textValue(), "quality", i.quality, "stat", i.stat,
+                "equipSlot", def.path("slot").textValue(), "setName", def.path("setName").textValue(), "quality", i.quality, "stat", i.stat,
                 "value", i.stat == null ? def.path("value").asLong() : i.value,
                 "tier", def.path("tier").asInt(), "speedPpm", def.path("speedPpm").asInt(),
                 "successPpm", def.path("successPpm").asInt());

@@ -71,6 +71,7 @@ async function submit(confirm: boolean) {
           {{ percent(plan.pityPpm) }}
         </p>
         <p>所需修为 {{ plan.requiredCultivation }} · 失败损失 {{ plan.loss }}</p>
+        <p v-if="plan.materials.some(row => row.itemCode === '三元试炼印记')">印记另行校验，成功才扣除。突破时无需穿戴套装。</p>
         <p v-if="plan.crystal">确认时优先使用已有{{ plan.crystal }}，否则自动用三种材料凝聚。失败保留{{ plan.crystal }}，所选丹药照常消耗。</p>
         <p v-for="m in plan.materials" :key="m.itemCode">
           <InkIcon :code="m.itemCode" />{{ m.itemCode }} {{ m.owned }} / {{ m.required }}

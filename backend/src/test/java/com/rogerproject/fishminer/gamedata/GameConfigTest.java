@@ -26,6 +26,20 @@ class GameConfigTest {
     @TempDir Path directory;
 
     @Test
+    void trialRejectsArbitrageMissingSlotAndAnEarlyMasterGate() {
+        var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v11");
+        var bad = valid.deepCopy();
+        object(bad, "/gearSets/三元玄灵").withArray("promoteCost").set(0, 5);
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+        var duplicate = valid.deepCopy();
+        object(duplicate, "/secrets/赤焰地窟·熔岩深谷").put("gear", "赤焰灵戒");
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(duplicate));
+        var early = valid.deepCopy();
+        object(early, "/breakthrough/大斗师").put("seal", "三元试炼印记");
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(early));
+    }
+
+    @Test
     void secretTablesRequireAllTiersValidPityAndReachableIngredients() {
         var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v10");
         for (var path : List.of("/secrets/赤焰地窟·内域", "/secrets/青木灵谷·核心", "/items/石髓液",

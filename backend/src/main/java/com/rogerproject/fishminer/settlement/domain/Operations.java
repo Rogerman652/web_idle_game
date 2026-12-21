@@ -116,6 +116,14 @@ final class Operations {
         throw new IllegalStateException("未知装备品质");
     }
 
+    private long qualityCost(Stack st, int index, String key) {
+        var def = r.item(st.itemCode);
+        if (def.has("setName")) {
+            return r.c.path("gearSets").path(def.path("setName").asText()).path(key).path(index).asLong();
+        }
+        return r.c.path("qualities").get(index).path(key).asLong("essence".equals(key) ? 1 : 0);
+    }
+
     Map<String,String> dismantle(Iterable<JsonNode> items, boolean preview) {
         String refund = r.c.has("enhancements") ? "炼器精华" : "铁矿石";
         long capacity = Long.MAX_VALUE - r.owned(refund);
@@ -127,7 +135,7 @@ final class Operations {
             if (selected.putIfAbsent(st, n) != null) throw invalid();
             if (st.slot != null || !"装备".equals(r.item(st.itemCode).path("category").asText()) || st.quantity < n)
                 throw rejected("仅能分解足量的未穿戴战斗装备");
-            long unit = r.c.path("qualities").get(qualityIndex(st)).path("essence").asLong(1);
+            long unit = qualityCost(st, qualityIndex(st), "essence");
             if (n > (capacity - amount) / unit) throw rejected("分解返还数量超出上限");
             amount += unit * n;
         }
@@ -202,7 +210,7 @@ final class Operations {
         boolean full = enhance ? level >= steps.size() : index == qualities.size() - 1;
         var step = enhance ? steps.path(level) : qualities.get(index);
         int required = step.path("forgeLevel").asInt();
-        long cost = step.path(enhance ? "cost" : "promoteCost").asLong();
+        long cost = enhance ? step.path("cost").asLong() : qualityCost(st, index, "promoteCost");
         int nextLevel = enhance && !full ? level + 1 : level;
         Stack next = enhance || full ? st : r.createStack(st.itemCode, index + 1);
         String reason = full ? (enhance ? "该部位已强化满级" : "已达传说品质")
@@ -310,6 +318,10 @@ final class Operations {
         else config.path("inputs").properties().forEach(e -> inputs.put(e.getKey(), e.getValue().asLong()));
         List<Map<String,String>> materials = new ArrayList<>();
         inputs.forEach((item, count) -> materials.add(r.material(item, count)));
+        // 成品仅替代灵晶。印记独立校验，重试时保留，成功才扣除。
+        String seal = config.path("seal").textValue();
+        int sealCount = config.path("sealCount").asInt();
+        if (seal != null) materials.add(r.material(seal, sealCount));
         if (pill != null) materials.add(r.material(pill, 1));
         var missing = materials.stream().filter(m -> !m.get("shortage").equals("0")).toList();
         String reason = !r.full() ? "修为不足"
@@ -353,6 +365,7 @@ final class Operations {
         if (s.attempt == null) throw changed();
         boolean success = probability >= PPM || r.draw.roll(s.attempt.seed, 1, "breakthrough") < probability;
         // 仅有效确认时凝聚。重试优先复用已返还的成品，避免重复扣除三处原料。
+        if (success && seal != null) r.remove(r.stack(seal, ""), sealCount);
         if (success || !formed) inputs.forEach((item, count) -> r.remove(r.stack(item, ""), count));
         if (!success && crystal != null && !formed) r.give(crystal, 1, 0, false);
         if (pill != null) r.remove(r.stack(pill, ""), 1);

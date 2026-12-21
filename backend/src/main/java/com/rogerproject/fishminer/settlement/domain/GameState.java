@@ -66,7 +66,12 @@ public final class GameState {
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record HuntRound(long periodMs, long costCenti, long rewardPpm,
-                            Map<String,Long> drops, long extraHidePpm, String methodCode, String skillCode) {}
+                            Map<String,Long> drops, long extraHidePpm, String methodCode, String skillCode, boolean gearRoll) {
+        public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
+                         long extraHidePpm, String methodCode, String skillCode) {
+            this(periodMs, costCenti, rewardPpm, drops, extraHidePpm, methodCode, skillCode, false);
+        }
+    }
 
     public record Event(long seq, long atMs, String type, String message, long amount) {}
 

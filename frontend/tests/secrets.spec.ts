@@ -73,3 +73,31 @@ it('shows the new pill, retained crystal and terminal realm', async () => {
   expect(view.text()).toContain('开放至斗灵后期')
   view.unmount()
 })
+
+it('shows a missing piece and keeps trial seals visible for a legacy crystal', async () => {
+  const { game, act, router } = await setup()
+  const s = game.saved!
+  s.attributes.combatPower = 8800
+  const core = s.availableActivities[0]
+  s.availableActivities.push(
+    { ...core, targetCode: '赤焰地窟·熔岩深谷', unlocked: true, secret: {
+      ...core.secret!, layer: '熔岩深谷', material: '', gear: '赤焰玄灵剑', gearChancePpm: 80000,
+    } },
+    { ...core, targetCode: '三元试炼塔·三元守护者', secret: {
+      ...core.secret!, area: '三元试炼塔', layer: '三元守护者', material: '三元试炼印记', required: 10,
+      setName: '三元玄灵', minimumPower: 12000, targetRealm: '斗灵', lockReason: '需穿齐三元玄灵套装',
+    } },
+  )
+  s.inventory = [{ itemCode: '三元灵心', quantity: '1' }] as Snapshot['inventory']
+  const view = mount(Activity, { props: { now: 0, type: 'SECRET' }, global: { plugins: [router] } })
+  expect(view.get('.pieces').text()).toContain('赤焰玄灵剑')
+  expect(view.get('.overview').text()).toContain('三元试炼印记')
+  expect(view.get('.overview').text()).not.toContain('地火灵晶')
+  expect(view.text()).toContain('需穿齐三元玄灵套装')
+  game.saved = { ...s, realm: '斗师' }
+  await flushPromises()
+  expect(view.find('.pieces').exists()).toBe(false)
+  expect(view.get('.overview').text()).not.toContain('三元试炼印记')
+  expect(act).not.toHaveBeenCalled()
+  view.unmount()
+})

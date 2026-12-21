@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SecretComparison from '../components/SecretComparison.vue'
 import { ref, computed, watch } from 'vue'
 import { isBreakthroughPill, isPowerPill, isSupplyPill } from '../activities'
 import { useGame } from '../store'
@@ -79,6 +80,11 @@ function filterItems(value: string) {
 </script>
 <template>
   <GamePanel title="背包与装备">
+    <div v-if="game.saved?.attributes.combatPower" class="pace">
+      <strong>综合战力 {{ game.saved.attributes.combatPower }}</strong>
+      <span>装备贡献 +{{ game.saved.attributes.gearPower }}</span>
+      <span v-for="(count, set) in game.saved.attributes.sets" :key="set">{{ set }} · {{ count }}/6</span>
+    </div>
     <p v-if="game.saved?.studyBoostMs != null">参悟 {{ game.saved.studyXpPerMinute }} 经验 / 分钟 · 悟道果剩余 {{ duration(Number(game.saved.studyBoostMs)) }}</p>
     <form
       class="search"
@@ -134,6 +140,7 @@ function filterItems(value: string) {
       <template v-if="preview">
         <h3>{{ preview.slot }} · {{ verbs[action] }}</h3>
         <p>{{ equipmentChanges(preview) || '战斗属性不变' }}</p>
+        <SecretComparison :preview="preview" />
         <GameButton :disabled="game.locked" @click="commit()"
           >确认{{ verbs[action] }}</GameButton
         >

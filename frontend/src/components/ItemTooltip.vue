@@ -7,6 +7,7 @@ import { link } from '../navigation'
 import { duration, percent } from '../format'
 import InkIcon from './InkIcon.vue'
 const stats: Record<string, string> = {
+  exploreSpeed: '探索提速（%）',
   attack: '攻击力',
   defense: '防御力',
   maxHp: '生命上限',
@@ -29,10 +30,16 @@ const purposes = computed(() => s.value.availableActivities.filter((t) => t.inpu
   <p v-if="source?.secret?.material === item.itemCode || ['凝元斗晶', '三元灵心', '凝元丹', '融灵丹'].includes(item.itemCode)">
     <RouterLink to="/cultivation">查看破境需求 →</RouterLink>
   </p>
+  <p v-if="item.setName">{{ item.tier }} 阶 · {{ item.setName }}套装 · 已穿 {{ s.attributes.sets?.[item.setName] ?? 0 }}/6</p>
   <p v-if="item.stat">
     基础{{ stats[item.stat] ?? item.stat }} +{{ item.value }} · {{ item.equipSlot }}
     <template v-if="s.slotEnhancements && item.equipSlot">+{{ s.slotEnhancements[item.equipSlot] }}</template>
   </p>
+  <small v-if="s.attributes.combatPower && item.stat">
+    <template v-if="item.equipSlot === '头盔'">每点装备防御额外增加 4 点生命上限。</template>
+    <template v-if="item.equipSlot === '戒指'">每点装备攻击额外提升秘境斗技倍率 0.5 个百分点。</template>
+    <template v-if="item.equipSlot === '项链'">每点装备生命额外提升秘境补给利用率 0.1 个百分点。</template>
+  </small>
   <p v-if="item.itemCode === '炼器精华'">分解未穿戴的战斗装备获得，用于装备升品和部位强化。</p>
   <p v-if="item.category === '工具'">
     {{ item.equipSlot }} · 速度 +{{ percent(item.speedPpm) }}，成功率 +{{ percent(item.successPpm) }}

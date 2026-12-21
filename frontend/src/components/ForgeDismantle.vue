@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useGame } from '../store'
-import { owned } from '../format'
+import { battleSlots, owned } from '../format'
 import type { DismantleItem, Gains, Item, Updated } from '../types'
 import InkIcon from './InkIcon.vue'
 import GamePanel from './GamePanel.vue'
@@ -13,7 +13,12 @@ const stock = computed(() => s.value.inventory.filter(i => i.category === '装�
 const essence = computed(() => owned(s.value.inventory, '炼器精华'))
 const slot = ref('')
 const quality = ref('')
+const setName = ref('')
+const tier = ref('')
+const sets = computed(() => [...new Set(stock.value.flatMap(i => i.setName ? [i.setName] : []))])
+const tiers = computed(() => [...new Set(stock.value.map(i => i.tier))].sort())
 const visible = computed(() => stock.value.filter(i =>
+  (!tier.value || i.tier === Number(tier.value)) && (!setName.value || i.setName === setName.value) &&
   (!slot.value || i.equipSlot === slot.value) && (!quality.value || i.quality === quality.value)))
 const counts = ref<Record<string, string>>({})
 const selected = computed(() => Object.entries(counts.value).map(([id, count]) => ({
@@ -38,11 +43,34 @@ function chooseQuality(name: string) {
     if (piece.quality === name) counts.value[piece.stackId] = piece.quantity
   }
 }
+// 每个装备名保留最高品质的一件，已穿戴的同品质装备优先保留。
+function duplicates() {
+  const next: Record<string, string> = {}
+  const best = new Map<string, Item>()
+  for (const item of s.value.inventory.filter(i => i.category === '装备')) {
+    const old = best.get(item.itemCode)
+    const diff = qualities.indexOf(item.quality ?? '') - qualities.indexOf(old?.quality ?? '')
+    if (!old || diff > 0 || (diff === 0 && item.slot)) best.set(item.itemCode, item)
+  }
+  for (const piece of visible.value) {
+    const left = BigInt(piece.quantity) - (best.get(piece.itemCode) === piece ? 1n : 0n)
+    if (left > 0n) next[piece.stackId] = left.toString()
+  }
+  counts.value = next
+}
+const lastPieces = computed(() => {
+  if (invalid.value) return []
+  const codes = new Set(selected.value.flatMap(({ piece }) => piece?.setName ? [piece.itemCode] : []))
+  return [...codes].filter(code => s.value.inventory.filter(i => i.itemCode === code).every(i =>
+    !i.slot && BigInt(counts.value[i.stackId] ?? '0') === BigInt(i.quantity)))
+})
+const checked = ref(false)
 const refund = ref<string>()
 const pending = ref(false)
 const retry = ref(0)
 let submitting = false
 watch([choice, retry], async ([batch], _, onCleanup) => {
+  checked.value = false
   let stale = false
   onCleanup(() => { stale = true })
   refund.value = undefined
@@ -56,6 +84,10 @@ watch([choice, retry], async ([batch], _, onCleanup) => {
 })
 async function confirm() {
   if (game.locked || !refund.value || !choice.value.length) return
+  if (lastPieces.value.length && !checked.value) {
+    checked.value = true
+    return
+  }
   submitting = true
   refund.value = undefined
   try {
@@ -78,7 +110,15 @@ async function confirm() {
         <div class="filters">
           <select v-model="slot" aria-label="筛选部位">
             <option value="">全部部位</option>
-            <option v-for="name in ['武器', '护甲', '饰品']" :key="name">{{ name }}</option>
+            <option v-for="name in battleSlots(s.slotEnhancements)" :key="name">{{ name }}</option>
+          </select>
+          <select v-if="s.attributes?.combatPower" v-model="tier" aria-label="筛选品阶">
+            <option value="">全部品阶</option>
+            <option v-for="n in tiers" :key="n" :value="String(n)">{{ n }} 阶</option>
+          </select>
+          <select v-if="s.attributes?.combatPower" v-model="setName" aria-label="筛选套装">
+            <option value="">全部套装</option>
+            <option v-for="name in sets" :key="name">{{ name }}</option>
           </select>
           <select v-model="quality" aria-label="筛选品质">
             <option value="">全部品质</option>
@@ -88,6 +128,7 @@ async function confirm() {
         <p v-if="!stock.length">暂无可分解的装备。穿戴中的装备和工具无法分解。</p>
         <p v-else-if="!visible.length">没有符合筛选条件的装备。</p>
         <template v-else>
+          <button v-if="s.attributes?.combatPower" :disabled="game.locked" @click="duplicates">选择重复装备 · 每种保留最高品质一件</button>
           <small>按品质选中筛选结果中的全部数量</small>
           <div class="chips">
             <button v-for="name in qualities.filter(q => visible.some(i => i.quality === q))"
@@ -126,8 +167,9 @@ async function confirm() {
             <button v-else :disabled="game.locked" @click="retry++">重新预览</button>
           </div>
           <strong v-if="valuable" class="danger">含高品质装备，请仔细核对。</strong>
+          <p v-if="lastPieces.length" class="danger">将分解最后一件{{ lastPieces.join('、') }}。{{ checked ? '请再次确认。' : '' }}</p>
           <p>分解后无法撤销，请确认以上全部装备和数量。</p>
-          <GameButton danger :disabled="game.locked || !refund || invalid" @click="confirm">确认分解</GameButton>
+          <GameButton danger :disabled="game.locked || !refund || invalid" @click="confirm">{{ checked ? '再次确认分解' : '确认分解' }}</GameButton>
         </template>
       </div>
     </div>

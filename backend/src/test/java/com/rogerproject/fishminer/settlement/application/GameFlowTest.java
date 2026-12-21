@@ -81,7 +81,7 @@ class GameFlowTest {
         var snapshot = sync().path("snapshot");
         assertEquals(6, snapshot.path("tempering").size());
         var zones = snapshot.path("availableActivities").findValues("secret");
-        assertEquals(9, zones.size());
+        assertEquals(13, zones.size());
         var response = mvc.perform(get("/api/activities/preview").param("type","SECRET")
                 .param("targetCode","赤焰地窟·外围")).andExpect(status().isOk()).andReturn().getResponse();
         var preview = JSON.readTree(response.getContentAsByteArray()).path("data");
