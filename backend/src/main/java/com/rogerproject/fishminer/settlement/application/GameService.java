@@ -7,6 +7,8 @@ import com.rogerproject.fishminer.gamedata.GameConfig;
 import com.rogerproject.fishminer.settlement.domain.*;
 import com.rogerproject.fishminer.settlement.persistence.GameRepository;
 import com.rogerproject.fishminer.settlement.persistence.StoredOperation;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,14 +23,21 @@ import java.util.*;
 
 @Service
 public class GameService {
+    public static final String TEST_CLOCK = "game/test-clock";
     private final GameRepository repository;
     private final GameConfig config;
     private final Clock clock;
+    private boolean testClockEnabled;
 
     public GameService(GameRepository repository, GameConfig config, Clock clock) {
         this.repository = repository;
         this.config = config;
         this.clock = clock;
+    }
+
+    @Autowired
+    void configureClock(Environment environment) {
+        testClockEnabled = LocalClockEnabled.enabled(environment);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -46,7 +55,7 @@ public class GameService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> snapshot(UUID playerId) {
         GameState state = repository.find(playerId, false);
-        return state == null ? null : view(state, engine()).snapshot();
+        return state == null ? null : view(state, engine()).snapshot(testClockEnabled);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -68,6 +77,8 @@ public class GameService {
 
     @Transactional
     public Result command(UUID player, String action, JsonNode args, UUID key) {
+        boolean clockChange = TEST_CLOCK.equals(action);
+        if (clockChange) validateClockChange(args, key);
         GameState state = requireCharacter(player, true);
         byte[] hash = key == null ? null : fingerprint(action, args);
         if (key != null) {
@@ -88,11 +99,14 @@ public class GameService {
         boolean recovering = state.catchupTargetAtMs != null;
         if (recovering && !sync) return pending(state, key, action, hash);
 
-        long now = Math.max(clock.millis(), state.settledAtMs);
+        long jumpMs = clockChange ? args.path("advanceMs").longValue() : 0;
+        long target = recovering ? state.catchupTargetAtMs : nextTarget(state, clock.millis(), jumpMs);
         GameEngine engine = engine();
         state.pendingResume |= sync && args.path("resume").asBoolean();
         state.stateVersion = Math.incrementExact(state.stateVersion);
-        if (!engine.advance(state, now)) {
+        if (!engine.advance(state, target)) {
+            // 已提交的快进与被其他补算挡住的操作不同，必须在最终批次封存原键。
+            if (jumpMs > 0) state.pendingJumpKey = key;
             repository.save(state);
             return pending(state, key, action, hash);
         }
@@ -110,7 +124,12 @@ public class GameService {
         String message = "操作成功";
         Map<String, Object> data = new LinkedHashMap<>();
         try {
-            if (!sync) data.putAll(engine.execute(state, action, args));
+            if (clockChange) {
+                if (args.has("speedPpm")) {
+                    int speed = (int) (args.get("speedPpm").longValue() / CharacterClock.PPM_SCALE);
+                    state.testClock = new CharacterClock(state.testClock.realAtMs(), state.settledAtMs, speed);
+                }
+            } else if (!sync) data.putAll(engine.execute(state, action, args));
         } catch (GameRejection refusal) {
             // A business refusal commits the previous activity's earnings. Infrastructure
             // failures escape this transaction and roll back the whole batch.
@@ -121,15 +140,51 @@ public class GameService {
             data.putAll(refusal.data);
         }
 
+        UUID completedJump = state.pendingJumpKey;
+        state.pendingJumpKey = null;
         repository.save(state);
         GameView view = view(state, engine);
-        data.put("snapshot", view.snapshot());
+        data.put("snapshot", view.snapshot(testClockEnabled));
+        if (completedJump != null) {
+            StoredOperation pending = repository.operation(state, completedJump);
+            if (pending == null || pending.status() != 202 || !TEST_CLOCK.equals(pending.action())) {
+                throw new IllegalStateException("快进缺少对应的待处理请求");
+            }
+            repository.recordOperation(state, completedJump, TEST_CLOCK, pending.hash(), 200, "OK", "操作成功",
+                    Map.of("snapshot", data.get("snapshot")));
+        }
         if (sync) {
             view.syncDetails(data, args, resume);
             data.put("offline", resume ? repository.report(state, "offline") : null);
         }
         if (key != null) repository.recordOperation(state, key, action, hash, http, code, message, data);
         return new Result(http, code, message, data);
+    }
+
+    private void validateClockChange(JsonNode args, UUID key) {
+        if (!testClockEnabled) throw new ApiException(404, "RESOURCE_NOT_FOUND", "资源不存在");
+        if (key == null) throw ApiException.invalid("Idempotency-Key", "操作标识必须是 UUID");
+        if (!args.isObject() || args.size() != 1 || !(args.has("speedPpm") || args.has("advanceMs"))) {
+            throw ApiException.invalid("body", "请仅选择一项倍速或快进时长");
+        }
+        boolean speed = args.has("speedPpm");
+        String field = speed ? "speedPpm" : "advanceMs";
+        JsonNode value = args.get(field);
+        if (!value.isIntegralNumber() || !value.canConvertToLong() ||
+                !(speed ? CharacterClock.acceptsSpeed(value.longValue()) : CharacterClock.acceptsJump(value.longValue()))) {
+            throw ApiException.invalid(field, "请选择支持的测试档位");
+        }
+    }
+
+    private long nextTarget(GameState state, long realMs, long jumpMs) {
+        if (state.testClock == null) {
+            long now = Math.max(realMs, state.settledAtMs);
+            if (!testClockEnabled) return now;
+            state.testClock = new CharacterClock(now, now, 1);
+        }
+        // 每个新目标只换算一次。补算期间沿用之前的基准，实际耗时留到下一次请求。
+        state.testClock = state.testClock.advance(realMs, testClockEnabled, jumpMs);
+        return state.testClock.gameAtMs();
     }
 
     private Result pending(GameState state, UUID key, String action, byte[] hash) {

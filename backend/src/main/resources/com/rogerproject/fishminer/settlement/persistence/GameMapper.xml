@@ -40,6 +40,7 @@
             'offlineFromMs',(extract(epoch FROM a.offline_from_at)*1000)::bigint,
             'offlineToMs',(extract(epoch FROM a.offline_to_at)*1000)::bigint,
             'pendingResume',a.pending_resume,
+            'testClock',a.payload->'testClock','pendingJumpKey',a.payload->'pendingJumpKey',
             'defaultActivity',CASE WHEN a.default_kind IS NOT NULL THEN
                 jsonb_build_object('type',a.default_kind,'targetCode',a.default_target_id) END,
             'studyBoostMs',jsonb_build_object('num',a.study_boost_ms_num,'den',a.study_boost_ms_den),
@@ -50,7 +51,8 @@
             'power',COALESCE(a.payload->'power','{"num":0,"den":1}'::jsonb),
             'toxicity',COALESCE(a.payload->'toxicity','{"num":0,"den":1}'::jsonb),
             'activity',CASE WHEN a.activity_id IS NOT NULL THEN
-                (a.payload - 'format' - 'supplyCenti' - 'power' - 'toxicity' - 'slotEnhancements' - 'temperUses' - 'secretMisses') || jsonb_build_object(
+                (a.payload - 'format' - 'supplyCenti' - 'power' - 'toxicity' - 'slotEnhancements' - 'temperUses' - 'secretMisses'
+                    - 'testClock' - 'pendingJumpKey') || jsonb_build_object(
                     'huntRound',(a.payload->'huntRound') || jsonb_build_object(
                         'methodCode',a.hunt_method_code,'skillCode',a.hunt_skill_code),
                     'seed',a.rng_state->'seed','algorithmVersion',a.rng_state->'algorithmVersion',

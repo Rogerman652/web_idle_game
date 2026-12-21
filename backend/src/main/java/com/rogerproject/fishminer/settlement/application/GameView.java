@@ -19,7 +19,7 @@ final class GameView {
         this.config = config;
     }
 
-    Map<String,Object> snapshot() {
+    Map<String,Object> snapshot(boolean testClockEnabled) {
         var stage = config.path("stages").get(state.stageIndex);
         var end = config.path("stages").get(state.stageIndex / 3 * 3 + 2);
         var monster = config.path("monsters").path("灰狼").deepCopy();
@@ -44,6 +44,10 @@ final class GameView {
             "combatSettings", fields("hpThresholdPct", state.hpThresholdPct, "qiThresholdPct", state.qiThresholdPct,
                 "stopOnMissing", state.stopOnMissing, "skillReadyAtMs", deadline(state.skillReadyAtMs),
                 "medicineReadyAtMs", deadline(state.potionReadyAtMs)));
+        if (testClockEnabled) {
+            int speed = state.testClock == null ? 1 : state.testClock.speed();
+            result.put("testSpeedPpm", speed * CharacterClock.PPM_SCALE);
+        }
         if (config.has("artXp")) {
             result.put("studyBoostMs", state.studyBoostMs.decimal());
             result.put("studyXpPerMinute", engine.studyXpPerMinute(state));

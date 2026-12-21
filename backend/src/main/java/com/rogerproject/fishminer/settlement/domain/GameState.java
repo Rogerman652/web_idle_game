@@ -10,6 +10,8 @@ public final class GameState {
     public long wolfKills, supplyCenti;
     public long stateVersion = 1, createdAtMs, settledAtMs, lastCompletedAtMs;
     public Long catchupTargetAtMs, offlineFromMs, offlineToMs;
+    public CharacterClock testClock;
+    public UUID pendingJumpKey;
     public boolean pendingResume;
     public long hp, qi;
     public int stageIndex, failures;

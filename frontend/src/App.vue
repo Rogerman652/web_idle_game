@@ -13,6 +13,7 @@ import InkIcon from './components/InkIcon.vue'
 import Modal from './components/Modal.vue'
 import RecoveryCode from './components/RecoveryCode.vue'
 import RewardPopup from './components/RewardPopup.vue'
+import DeveloperClock from './components/DeveloperClock.vue'
 
 const game = useGame()
 const s = computed(() => game.saved)
@@ -27,8 +28,11 @@ const recovery = ref<Recovery>()
 const now = ref(0)
 let polling: number, ticker: number
 const combatVisible = computed(() => route.name === 'hunting' && !!s.value?.activity?.combat)
+const speed = computed(() => (s.value?.testSpeedPpm ?? 1_000_000) / 1_000_000)
 function update() {
-  if (s.value) now.value = s.value.settledAtMs + Math.max(0, performance.now() - game.receivedAt)
+  if (!s.value) return
+  const elapsed = Math.max(0, performance.now() - game.receivedAt)
+  now.value = s.value.settledAtMs + elapsed * speed.value
 }
 function pause() {
   clearInterval(polling)
@@ -43,7 +47,7 @@ function schedule() {
     () => {
       if (!game.paused && !game.pending) void game.synchronize()
     },
-    combatVisible.value ? 1000 : 15000,
+    combatVisible.value || speed.value > 1 ? 1000 : 15000,
   )
 }
 function restore() {
@@ -63,7 +67,7 @@ async function reissue() {
   recovery.value = await game.auth('recovery-code', { password: password.value })
   password.value = ''
 }
-watch([combatVisible, () => game.phase], schedule)
+watch([combatVisible, speed, () => game.phase], schedule)
 watch(() => game.receivedAt, update)
 watch(
   () => game.session?.csrfToken,
@@ -129,6 +133,7 @@ onUnmounted(() => {
         >
       </nav>
       <main>
+        <DeveloperClock v-if="s.testSpeedPpm != null" :speed="speed" :now="now" />
         <div v-if="game.progress" role="status">
           补算中 · 已至 {{ time(game.progress.settledAtMs) }}，目标 {{ time(game.progress.targetAtMs) }}
         </div>

@@ -84,6 +84,8 @@ public class GameRepository {
 
     private ObjectNode activityPayload(GameState state) {
         ObjectNode payload = json.createObjectNode().put("format", 1).put("supplyCenti", state.supplyCenti);
+        if (state.testClock != null) payload.set("testClock", json.valueToTree(state.testClock));
+        if (state.pendingJumpKey != null) payload.put("pendingJumpKey", state.pendingJumpKey.toString());
         payload.set("power", json.valueToTree(state.power));
         payload.set("toxicity", json.valueToTree(state.toxicity));
         payload.set("temperUses", json.valueToTree(state.temperUses));

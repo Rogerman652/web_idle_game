@@ -45,10 +45,11 @@ public class ApiDocumentation {
                         .addProperty("account", new StringSchema()).addProperty("recoveryCode", new StringSchema());
                 case "/api/auth/recovery-code" -> new ObjectSchema().addProperty("recoveryCode", new StringSchema());
                 case "/api/auth/logout" -> new ObjectSchema().nullable(true).description("始终为 null");
-                case "/api/characters/me" -> new ObjectSchema().addProperty("snapshot", snapshot().nullable(true));
+                case "/api/characters/me" -> new ObjectSchema().addProperty("snapshot", snapshot(api).nullable(true));
                 case "/api/characters" -> new ObjectSchema().addProperty("created", new BooleanSchema())
-                        .addProperty("snapshot", snapshot());
-                case "/api/arts/learn", "/api/arts/equip" -> new ObjectSchema().addProperty("snapshot", snapshot());
+                        .addProperty("snapshot", snapshot(api));
+                case "/api/arts/learn", "/api/arts/equip", "/api/game/test-clock" ->
+                        new ObjectSchema().addProperty("snapshot", snapshot(api));
                 case "/api/activities/preview" -> productionFields(new ObjectSchema())
                         .addProperty("periodMs", new IntegerSchema().format("int64"));
                 default -> null;
@@ -63,6 +64,23 @@ public class ApiDocumentation {
             if (path.equals("/api/auth/register")) errors.put("409", "ACCOUNT_TAKEN");
             if (path.matches("/api/auth/(login|recover|recovery-code)")) errors.put("401", "INVALID_CREDENTIALS");
             if (path.matches("/api/auth/(login|recover)")) errors.put("409", "ALREADY_SIGNED_IN");
+            if (path.equals("/api/game/test-clock")) {
+                var body = new ObjectSchema()
+                        .addProperty("speedPpm", new IntegerSchema().format("int64")
+                                .description("1000000、10000000、60000000、360000000、3600000000"))
+                        .addProperty("advanceMs", new IntegerSchema().format("int64")
+                                .description("3600000、21600000、86400000、604800000"));
+                body.setMinProperties(1);
+                body.setMaxProperties(1);
+                body.setAdditionalProperties(false);
+                var media = new MediaType().schema(body).example(Map.of("speedPpm", 60_000_000L));
+                op.getRequestBody().setContent(new Content().addMediaType("application/json", media));
+                op.getParameters().stream().filter(p -> "Idempotency-Key".equals(p.getName())).forEach(p -> p.setRequired(true));
+                errors.put("202", "SETTLING");
+                errors.put("404", "RESOURCE_NOT_FOUND");
+                errors.put("409", "IDEMPOTENCY_CONFLICT");
+                errors.put("503", "CONFIG_UNAVAILABLE");
+            }
             if (path.startsWith("/api/arts/")) {
                 var body = new ObjectSchema().addProperty("targetCode", new StringSchema().example("铁壁诀"));
                 body.addRequiredItem("targetCode");
@@ -81,8 +99,11 @@ public class ApiDocumentation {
         }));
     }
 
-    private static Schema<?> snapshot() {
+    private static Schema<?> snapshot(OpenAPI api) {
         var snapshot = new ObjectSchema();
+        if (api.getPaths().containsKey("/api/game/test-clock")) {
+            snapshot.addProperty("testSpeedPpm", new IntegerSchema().format("int64").description("本地角色测试倍率，百万分值"));
+        }
         for (String key : new String[]{"characterId", "worldCode", "name", "stateVersion", "realm",
                 "stage", "equippedMethod", "equippedSkill"}) snapshot.addProperty(key, new StringSchema());
         var attributes = attributes();

@@ -215,6 +215,7 @@ export interface Snapshot {
   name: string
   stateVersion: string
   settledAtMs: number
+  testSpeedPpm?: number
   realm: string
   stage: string
   attributes: Attributes
