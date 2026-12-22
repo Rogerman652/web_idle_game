@@ -90,6 +90,9 @@ class GamePersistenceIntegrationTest {
             assertTrue(engine.advance(second, config.releases().lastKey()));
             second.slotEnhancements.put("武器", 3);
             second.wolfKills = 20;
+            second.coins = 1000;
+            second.purchases.add("采药");
+            second.buildings.put("修炼室", 1);
             second.studyBoostMs = new Fraction(11, 3);
             second.power = new Fraction(123, 7);
             second.toxicity = new Fraction(55, 4);
@@ -101,6 +104,9 @@ class GamePersistenceIntegrationTest {
             repository.save(second);
             assertTrue(repository.find(player, true).slotEnhancements.isEmpty());
             assertEquals(0, repository.find(player, true).wolfKills);
+            assertEquals(0, repository.find(player, true).coins);
+            assertTrue(repository.find(player, true).purchases.isEmpty());
+            assertTrue(repository.find(player, true).buildings.isEmpty());
             assertEquals(Fraction.ZERO, repository.find(player, true).power);
             assertEquals(Fraction.ZERO, repository.find(player, true).studyBoostMs);
             assertEquals(Fraction.ZERO, repository.find(player, true).toxicity);
@@ -138,6 +144,63 @@ class GamePersistenceIntegrationTest {
                     Integer.class, other, second.characterId));
             assertEquals(0, db.queryForObject("SELECT count(*) FROM settlement_segment WHERE world_id=?", Integer.class, other));
         });
+    }
+
+    @Test
+    void estateCycleSurvivesRollbackReplayAndConcurrentHarvest() throws Exception {
+        UUID owner = player();
+        String path = "estate/action";
+        var sale = json.createObjectNode().put("action", "market.sell").put("target", "凝血草").put("quantity", "2");
+        var plant = sale.deepCopy().put("action", "garden.plant").put("target", "1:凝血草").put("quantity", "1");
+        var wear = plant.deepCopy().put("action", "book.wear").put("target", "初探山野");
+        long gathered = transactions.execute(tx -> {
+            var s = create(owner, world);
+            assertTrue(engine.advance(s, Math.max(config.releases().lastKey(), System.currentTimeMillis())));
+            gather(s);
+            assertTrue(engine.advance(s, s.settledAtMs + 60_000));
+            engine.execute(s, "activities/stop", json.createObjectNode().put("activityId", s.activity.activityId.toString()));
+            s.stateVersion++;
+            repository.save(s);
+            return s.discoveries.get("凝血草");
+        });
+        transactions.executeWithoutResult(tx -> {
+            assertEquals(200, service.command(owner, path, sale, key).status());
+            assertEquals(4, repository.find(owner, false).coins);
+            tx.setRollbackOnly();
+        });
+        transactions.executeWithoutResult(tx -> assertEquals(0, repository.find(owner, false).coins));
+        assertEquals(200, service.command(owner, path, sale, key).status());
+        assertEquals(200, service.command(owner, path, sale, key).status());
+        transactions.executeWithoutResult(tx -> assertEquals(4, repository.find(owner, false).coins));
+        assertEquals(200, service.command(owner, path, plant, UUID.randomUUID()).status());
+        assertEquals(200, service.command(owner, path, wear, UUID.randomUUID()).status());
+        var harvest = transactions.execute(tx -> {
+            var s = repository.find(owner, true);
+            assertEquals(0, s.coins);
+            assertEquals("初探山野", s.title);
+            var plot = s.plots.get("1");
+            engine.execute(s, "activities/start", json.createObjectNode().put("type", "CULTIVATION").putNull("targetCode"));
+            assertTrue(engine.advance(s, plot.readyAtMs()));
+            s.stateVersion++;
+            repository.save(s);
+            return plant.deepCopy().put("action", "garden.harvest").put("target", "1:" + plot.plantedAtMs());
+        });
+        var barrier = new CyclicBarrier(2);
+        Callable<Integer> claim = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return service.command(owner, path, harvest, UUID.randomUUID()).status();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var results = pool.invokeAll(List.of(claim, claim));
+            int first = results.getFirst().get(), last = results.getLast().get();
+            assertEquals(List.of(200, 422), java.util.stream.Stream.of(first, last).sorted().toList());
+        }
+        var after = transactions.execute(tx -> repository.find(owner, false));
+        assertTrue(after.plots.isEmpty());
+        assertEquals("CULTIVATION", after.activity.type);
+        assertEquals(gathered + 6, after.discoveries.get("凝血草"));
+        assertEquals(gathered - 2 + 6, after.inventory.stream().filter(i -> "凝血草".equals(i.itemCode))
+                .mapToLong(i -> i.quantity).sum());
     }
 
     private GameState.Stack addSwords(GameState state, String quality, int attack) {

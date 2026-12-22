@@ -91,6 +91,14 @@ public class GameRepository {
         payload.set("temperUses", json.valueToTree(state.temperUses));
         payload.set("secretMisses", json.valueToTree(state.secretMisses));
         payload.set("slotEnhancements", json.valueToTree(state.slotEnhancements));
+        if (config.hasEstate(state.configVersion)) {
+            var estate = payload.putObject("estate").put("coins", state.coins).put("title", state.title);
+            estate.set("discoveries", json.valueToTree(state.discoveries));
+            estate.set("kills", json.valueToTree(state.kills));
+            estate.set("purchases", json.valueToTree(state.purchases));
+            estate.set("buildings", json.valueToTree(state.buildings));
+            estate.set("plots", json.valueToTree(state.plots));
+        }
         var a = state.activity;
         if (a == null) return payload;
         payload.set("gains", json.valueToTree(a.gains));

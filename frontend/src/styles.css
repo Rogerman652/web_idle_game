@@ -427,6 +427,8 @@ nav {
   gap: 6px;
   position: sticky;
   top: 116px;
+  max-height: calc(100dvh - 132px);
+  overflow-y: auto;
 }
 nav a {
   display: flex;

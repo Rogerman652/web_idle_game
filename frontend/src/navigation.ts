@@ -9,6 +9,9 @@ export const pages: { id: string; title: string; type?: ActivityType }[] = [
   { id: 'hunting', title: '狩猎', type: 'HUNTING' },
   { id: 'secret', title: '秘境', type: 'SECRET' },
   { id: 'inventory', title: '背包与装备' },
+  { id: 'book', title: '万物图鉴' },
+  { id: 'market', title: '商店' },
+  { id: 'garden', title: '洞府' },
   { id: 'reports', title: '挂机记录' },
 ]
 export function link(t: Target & Partial<Pick<Option, 'skill' | 'category'>>) {

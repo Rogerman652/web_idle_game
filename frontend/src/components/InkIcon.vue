@@ -11,6 +11,9 @@ const failed = ref<string>()
     <img v-if="src && src !== failed" :key="src" :src="src" alt="" @error="failed = src" />
     <template v-else-if="group === 'navigation' && code === 'secret'">秘</template>
     <template v-else-if="group === 'navigation' && code === 'forge'">器</template>
+    <template v-else-if="group === 'navigation' && code === 'book'">鉴</template>
+    <template v-else-if="group === 'navigation' && code === 'market'">商</template>
+    <template v-else-if="group === 'navigation' && code === 'garden'">府</template>
     <template v-else-if="group !== 'navigation'">{{ code.slice(0, 1) }}</template>
   </span>
 </template>

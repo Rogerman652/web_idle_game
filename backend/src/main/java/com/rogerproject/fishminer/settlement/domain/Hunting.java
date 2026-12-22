@@ -60,7 +60,7 @@ final class Hunting {
                 r.c.has("artXp") ? "碎石掌" : null);
     }
 
-    private long pills(HuntRound round) {
+    long pills(HuntRound round) {
         return (Math.max(0, round.costCenti() - s.supplyCenti) + pillCenti - 1) / pillCenti;
     }
 
@@ -192,6 +192,7 @@ final class Hunting {
         s.supplyCenti += count * pillCenti - round.costCenti();
         r.gain("消耗-补给", new Fraction(-round.costCenti(), 100));
         a.roundNo++;
+        if (r.c.has("book")) s.kills.merge(a.targetCode, 1L, Math::addExact);
         a.eventNo++;
         if ("SECRET".equals(a.type)) {
             // 共用开轮与补给，不触发狩猎奖励、击杀解锁或实战经验。

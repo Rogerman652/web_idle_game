@@ -72,7 +72,8 @@ public final class GameEngine {
                 || Set.of("test-v1", "test-v2", "test-v3", "test-v4", "test-v5", "test-v6", "test-v7", "test-v8")
                 .contains(state.configVersion) && "test-v9".equals(next)
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
-                || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)");
+                || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
+                || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])");
     }
 
     // 旧档已结算的区间不重放。跨入周期版时丢弃未完成的战场，保留计数和累计收益。
@@ -102,6 +103,7 @@ public final class GameEngine {
                 if ("饰品".equals(item.slot)) item.slot = "项链";
             }
         }
+        if (next.has("book") && !old.has("book")) initializeBook(s, next);
         s.configVersion = next.path("version").asText();
         Rules r = rules(s);
         initializeProgress(s);
@@ -143,6 +145,7 @@ public final class GameEngine {
             stack.slot = e.getKey();
             s.inventory.add(stack);
         });
+        if (c.has("book")) initializeBook(s, c);
         s.arts.put("纳气诀", new Progress());
         s.arts.put("碎石掌", new Progress());
         initializeProgress(s);
@@ -154,6 +157,24 @@ public final class GameEngine {
         s.hp = r.stat("maxHp");
         s.qi = r.stat("maxQi");
         return s;
+    }
+
+    // 只在建角或首次进入图鉴版本时补录，不能在每次读取快照时重算。
+    private static void initializeBook(GameState s, JsonNode config) {
+        for (var item : s.inventory) s.discoveries.merge(item.itemCode, item.quantity, Math::addExact);
+        s.temperUses.forEach((code, used) -> s.discoveries.merge(code, used.longValue(), Math::addExact));
+        if (s.wolfKills > 0) s.kills.put("灰狼", s.wolfKills);
+        for (int i = 3; i <= s.stageIndex; i += 3) {
+            String realm = config.path("stages").get(i).path("realm").asText();
+            String item = config.path("breakthrough").path(realm).path("crystal").textValue();
+            if (item != null) s.discoveries.putIfAbsent(item, 1L);
+        }
+    }
+
+    public Map<String,Object> estate(GameState s) {
+        var r = rules(s);
+        if (!r.c.has("book")) return Map.of();
+        return Map.of("book", CollectionBook.view(r), "market", Market.view(r), "garden", Garden.view(r));
     }
 
     public Map<String,Object> methodCatalog(GameState s) { return new Methods(rules(s)).catalog(); }
@@ -239,6 +260,18 @@ public final class GameEngine {
         if (s.catchupTargetAtMs != null) throw new GameRejection("SETTLING", "仍在结算");
         if (action.startsWith("breakthrough/")) return new Operations(r).breakthrough(action, args);
         switch (action) {
+            case "estate/action" -> {
+                if (!r.c.has("book")) throw rejected("当前版本尚未开放");
+                String op = args.path("action").asText(), target = args.path("target").asText();
+                long quantity = args.path("quantity").asLong();
+                if (quantity < 1 || target.isBlank()) throw invalid();
+                switch (op) {
+                    case "book.wear", "book.clear" -> CollectionBook.act(r, op, target, quantity);
+                    case "market.sell", "market.buy", "market.upgrade" -> Market.act(r, op, target, quantity);
+                    case "garden.plant", "garden.harvest", "garden.upgrade" -> Garden.act(r, op, target, quantity);
+                    default -> throw invalid();
+                }
+            }
             case "activities/start" -> {
                 Target target = r.target(args);
                 if (!r.same(target)) {

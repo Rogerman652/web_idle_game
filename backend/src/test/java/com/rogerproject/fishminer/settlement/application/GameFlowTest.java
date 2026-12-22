@@ -76,6 +76,28 @@ class GameFlowTest {
     }
 
     @Test
+    void estateApiSettlesBeforeTradeAndRejectsForgedFields() throws Exception {
+        now = CONFIG.releases().lastKey();
+        String path = "estate/action";
+        var first = action("activities/start", Map.of("type", "GATHERING", "targetCode", "凝血草"));
+        assertEquals(150, first.at("/snapshot/book/entries").size());
+        assertEquals("0", first.at("/snapshot/market/coins").asText());
+        assertEquals(1, first.at("/snapshot/garden/fieldCount").asInt());
+        var trade = JSON.createObjectNode().put("action", "market.sell").put("target", "凝血草").put("quantity", "2");
+        now += 60_000;
+        call(path, trade, null, 400);
+        call(path, trade.deepCopy().put("price", 100), UUID.randomUUID(), 400);
+        call(path, trade.deepCopy().put("quantity", -1), UUID.randomUUID(), 400);
+        var id = UUID.randomUUID();
+        var result = call(path, trade, id, 200);
+        assertEquals("4", result.at("/data/snapshot/garden/coins").asText());
+        assertEquals(result.path("data"), call(path, trade, id, 200).path("data"));
+        assertEquals(4, state.coins);
+        assertEquals("GATHERING", state.activity.type);
+        assertFalse(result.toString().contains("seed"));
+    }
+
+    @Test
     void secretPreviewAndStartUseCurrentGateAndNeverExposeSeeds() throws Exception {
         now = CONFIG.releases().lastKey();
         var snapshot = sync().path("snapshot");

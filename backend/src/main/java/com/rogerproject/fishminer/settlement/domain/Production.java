@@ -63,7 +63,7 @@ final class Production {
     }
 
     Fraction period() {
-        long speed = tool.path("speedPpm").asLong() + masterySpeed() + tierSpeedPpm;
+        long speed = tool.path("speedPpm").asLong() + masterySpeed() + tierSpeedPpm + Market.speedPpm(r, skill);
         return new Fraction(def.path("periodMs").asLong() * PPM, PPM + speed);
     }
 

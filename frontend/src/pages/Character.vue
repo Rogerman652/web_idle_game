@@ -22,6 +22,11 @@ const effects: Record<string, string> = {
   <GamePanel class="portrait">
     <div class="overline">默认世界</div>
     <h1>{{ s.name }}</h1>
+    <p v-if="s.market && s.book" class="pace">
+      <RouterLink to="/book">{{ s.book.title || '万物图鉴' }}</RouterLink>
+      <RouterLink to="/market">{{ s.market.coins }} 金币</RouterLink>
+      <RouterLink to="/garden">进入洞府 →</RouterLink>
+    </p>
     <p>{{ s.realm }} · {{ s.stage }}</p>
     <p v-if="a.combatPower" class="pace"><strong>综合战力 {{ a.combatPower }}</strong>
       <span>装备贡献 +{{ a.gearPower }} · 战靴提速 {{ a.exploreSpeed }}%</span>

@@ -44,6 +44,7 @@ final class GameView {
             "combatSettings", fields("hpThresholdPct", state.hpThresholdPct, "qiThresholdPct", state.qiThresholdPct,
                 "stopOnMissing", state.stopOnMissing, "skillReadyAtMs", deadline(state.skillReadyAtMs),
                 "medicineReadyAtMs", deadline(state.potionReadyAtMs)));
+        result.putAll(engine.estate(state));
         if (testClockEnabled) {
             int speed = state.testClock == null ? 1 : state.testClock.speed();
             result.put("testSpeedPpm", speed * CharacterClock.PPM_SCALE);

@@ -1,6 +1,9 @@
 package com.rogerproject.fishminer.gamedata;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.rogerproject.fishminer.settlement.domain.CollectionBook;
+import com.rogerproject.fishminer.settlement.domain.Garden;
+import com.rogerproject.fishminer.settlement.domain.Market;
 
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +20,11 @@ final class GameConfigValidator {
 
     static void check(JsonNode root) {
         checkCharacter(root);
+        if ("test-v12".equals(root.path("version").asText())) {
+            Market.validate(root);
+            Garden.validate(root);
+            CollectionBook.validate(root);
+        }
         if (difficulty(root)) checkDifficulty(object(root, "productionDifficulty"));
         checkEquipment(root);
         var items = object(root, "items");
@@ -241,7 +249,7 @@ final class GameConfigValidator {
     }
 
     private static boolean secretVersion(JsonNode root) {
-        return Set.of("test-v10", "test-v11").contains(root.path("version").asText());
+        return Set.of("test-v10", "test-v11", "test-v12").contains(root.path("version").asText());
     }
 
     private static boolean difficulty(JsonNode root) {
@@ -493,7 +501,7 @@ final class GameConfigValidator {
         }
         require(sum == ONE, "品质概率之和");
         var items = object(root, "items");
-        boolean six = "test-v11".equals(root.path("version").asText());
+        boolean six = Set.of("test-v11", "test-v12").contains(root.path("version").asText());
         var slots = six ? Set.of("武器", "护甲", "头盔", "战靴", "戒指", "项链") : Set.of("武器", "护甲", "饰品");
         if (six) {
             var rating = object(root, "combatRating");

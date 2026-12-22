@@ -6,12 +6,14 @@ import type { Item } from '../src/types'
 import ItemSlot from '../src/components/ItemSlot.vue'
 import InkIcon from '../src/components/InkIcon.vue'
 
-it('matches the eight navigation images and the secret and forge text fallbacks', () => {
-  expect(pages.filter(p => !['secret', 'forge'].includes(p.id))).toHaveLength(8)
+it('matches the eight navigation images and text fallbacks for new pages', () => {
+  const labels: Record<string, string> = { secret: '秘', forge: '器', book: '鉴', market: '商', garden: '府' }
+  expect(pages.filter(p => !labels[p.id])).toHaveLength(8)
+  expect(pages.map(p => p.id)).toEqual(expect.arrayContaining(Object.keys(labels)))
   expect(pages.find(p => p.id === 'secret')?.title).toBe('秘境')
   for (const page of pages) {
-    if (['secret', 'forge'].includes(page.id)) {
-      expect(mount(InkIcon, { props: { group: 'navigation', code: page.id } }).text()).toBe(page.id === 'forge' ? '器' : '秘')
+    if (labels[page.id]) {
+      expect(mount(InkIcon, { props: { group: 'navigation', code: page.id } }).text()).toBe(labels[page.id])
       continue
     }
     expect(inkIcon('navigation', page.id)).toContain('/navigation/' + page.id + '.png')

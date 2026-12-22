@@ -37,6 +37,18 @@ public class GameController {
         return command("game/sync", body, null);
     }
 
+    @PostMapping("/estate/action")
+    @Operation(summary = "佩戴称号、商店交易与洞府操作", description = "传 action、target 和正整数字符串 quantity，目标和数量按操作复核。")
+    public ResponseEntity<ApiResponse> estate(@RequestBody JsonNode body,
+                                               @RequestHeader(value=KEY, required=false) String key) {
+        only(body, "action", "target", "quantity");
+        oneOf(body, "action", "book.wear", "book.clear", "market.sell", "market.buy", "market.upgrade",
+                "garden.plant", "garden.harvest", "garden.upgrade");
+        string(body, "target");
+        numberString(body, "quantity", false);
+        return command("estate/action", body, Api.requestId(key));
+    }
+
     @PostMapping("/activities/start")
     @Operation(summary = "开始或切换活动", description = "传 type 与 targetCode，修炼目标为空。")
     public ResponseEntity<ApiResponse> start(@RequestBody JsonNode body,

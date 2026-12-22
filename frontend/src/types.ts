@@ -200,6 +200,9 @@ export interface Method {
   skill: Pick<Art, 'effectPpm' | 'cost' | 'cooldownMs'>
 }
 export interface Snapshot {
+  book?: import('./pages/CollectionBook.vue').BookView
+  market?: import('./pages/Market.vue').MarketView
+  garden?: import('./pages/Garden.vue').GardenView
   tempering?: Record<string, Tempering>
   studyBoostMs?: string
   studyXpPerMinute?: string

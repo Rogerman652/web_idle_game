@@ -367,7 +367,10 @@ final class Operations {
         // 仅有效确认时凝聚。重试优先复用已返还的成品，避免重复扣除三处原料。
         if (success && seal != null) r.remove(r.stack(seal, ""), sealCount);
         if (success || !formed) inputs.forEach((item, count) -> r.remove(r.stack(item, ""), count));
-        if (!success && crystal != null && !formed) r.give(crystal, 1, 0, false);
+        if (crystal != null && !formed) {
+            if (success) r.discover(crystal, 1);
+            else r.give(crystal, 1, 0, false);
+        }
         if (pill != null) r.remove(r.stack(pill, ""), 1);
         Fraction restored = s.reserve;
         if (success) {

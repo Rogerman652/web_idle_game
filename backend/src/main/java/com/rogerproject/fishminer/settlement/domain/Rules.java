@@ -116,7 +116,13 @@ final class Rules {
             s.inventory.add(st);
         }
         st.quantity = Math.addExact(st.quantity, n);
+        // 背包装备升品也会重新入堆，仅真实产出的装备计入图鉴。
+        if (report || st.quality == null) discover(itemCode, n);
         if (report) gain(st.quality == null ? itemCode : st.quality + itemCode, new Fraction(n));
+    }
+
+    void discover(String code, long count) {
+        if (c.has("book")) s.discoveries.merge(code, count, Math::addExact);
     }
 
     int methodLevel() {
@@ -212,7 +218,7 @@ final class Rules {
     }
 
     Fraction basePerMinute() {
-        long bonus = methodBonus(methodLevel()) + insight("cultivation");
+        long bonus = methodBonus(methodLevel()) + insight("cultivation") + Garden.cultivationPpm(this);
         if (s.buffUntilMs > s.settledAtMs) bonus += item("凝神丹").path("value").asLong();
         return new Fraction(stage().path("rate").asLong() * (PPM + bonus + talent("资质") * 10_000L), PPM);
     }

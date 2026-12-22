@@ -8,6 +8,12 @@ public final class GameState {
     public String name, configVersion;
     public String equippedMethod = "纳气诀";
     public long wolfKills, supplyCenti;
+    public long coins;
+    public String title = "";
+    public Map<String,Long> discoveries = new TreeMap<>(), kills = new TreeMap<>();
+    public Set<String> purchases = new TreeSet<>();
+    public Map<String,Integer> buildings = new TreeMap<>();
+    public Map<String,Plot> plots = new TreeMap<>();
     public long stateVersion = 1, createdAtMs, settledAtMs, lastCompletedAtMs;
     public Long catchupTargetAtMs, offlineFromMs, offlineToMs;
     public CharacterClock testClock;

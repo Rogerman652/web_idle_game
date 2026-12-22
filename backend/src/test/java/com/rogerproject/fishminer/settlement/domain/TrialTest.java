@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrialTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final GameConfig CONFIG = GameConfig.forTests(Path.of("../game-config"));
-    private static final long CUT = CONFIG.releases().lastKey();
+    private static final long CUT = CONFIG.releases().entrySet().stream()
+            .filter(e -> "test-v11".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
     private static final String TOWER = "三元试炼塔·三元守护者";
     private static final String SWORD = "赤焰玄灵剑";
     private static final String VALLEY = "赤焰地窟·熔岩深谷";

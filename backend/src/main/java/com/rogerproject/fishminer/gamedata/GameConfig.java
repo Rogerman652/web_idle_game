@@ -93,6 +93,12 @@ public final class GameConfig {
         return entry.getValue().data().deepCopy();
     }
 
+    public boolean hasEstate(String version) {
+        var release = versions.get(version);
+        if (release == null) throw unavailable();
+        return release.data().has("book");
+    }
+
     public Set<String> gatheringCodes(String version) {
         var release = versions.get(version);
         if (release == null) throw unavailable();
