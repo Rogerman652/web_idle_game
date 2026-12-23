@@ -1,0 +1,98 @@
+{
+  "commerce": {
+    "special": {
+      "炼器精华": {
+        "tier": 1,
+        "section": "炼器阁"
+      },
+      "聚气散": {
+        "tier": 1,
+        "section": "丹药阁"
+      },
+      "筑基丹": {
+        "tier": 2,
+        "section": "丹药阁"
+      },
+      "凝元丹": {
+        "tier": 3,
+        "section": "丹药阁"
+      },
+      "融灵丹": {
+        "tier": 4,
+        "section": "丹药阁"
+      },
+      "赤炎精华": {
+        "tier": 3,
+        "section": "破境阁",
+        "zone": "赤焰地窟·外围"
+      },
+      "地火灵晶": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "赤焰地窟·核心"
+      },
+      "玄岩精华": {
+        "tier": 3,
+        "section": "破境阁",
+        "zone": "玄岩古境·外围"
+      },
+      "玄岩灵晶": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "玄岩古境·核心"
+      },
+      "青木精华": {
+        "tier": 3,
+        "section": "破境阁",
+        "zone": "青木灵谷·外围"
+      },
+      "青木灵晶": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "青木灵谷·核心"
+      },
+      "三元试炼印记": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "三元试炼塔·三元守护者"
+      }
+    },
+    "routes": {
+      "乌坦城 → 青山镇": {
+        "minStageIndex": 0,
+        "principal": 100,
+        "periodMs": 1800000,
+        "profit": 150,
+        "reputation": 0
+      },
+      "青山镇 → 黑岩城": {
+        "minStageIndex": 3,
+        "principal": 500,
+        "periodMs": 3600000,
+        "profit": 600,
+        "reputation": 0
+      },
+      "黑岩城 → 加玛圣城": {
+        "minStageIndex": 6,
+        "principal": 2000,
+        "periodMs": 7200000,
+        "profit": 2400,
+        "reputation": 0
+      },
+      "加玛圣城 → 黑角域": {
+        "minStageIndex": 9,
+        "principal": 5000,
+        "periodMs": 14400000,
+        "profit": 7200,
+        "reputation": 0
+      },
+      "黑角域 → 迦南学院": {
+        "minStageIndex": 12,
+        "principal": 10000,
+        "periodMs": 28800000,
+        "profit": 19200,
+        "reputation": 0
+      }
+    }
+  }
+}

@@ -16,11 +16,12 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'character', component: Character },
     ...pages
-      .filter((p) => p.type)
+      .filter((p) => p.type && p.type !== 'TRADE')
       .map((p) => ({ path: '/' + p.id, name: p.id, component: Activity, props: { type: p.type } })),
     { path: '/inventory', name: 'inventory', component: Inventory },
     { path: '/forge', name: 'forge', component: Forge },
     { path: '/book', name: 'book', component: () => import('./pages/CollectionBook.vue') },
+    { path: '/commerce', name: 'commerce', component: () => import('./pages/Commerce.vue') },
     { path: '/market', name: 'market', component: () => import('./pages/Market.vue') },
     { path: '/garden', name: 'garden', component: () => import('./pages/Garden.vue') },
     { path: '/reports', name: 'reports', component: Reports },

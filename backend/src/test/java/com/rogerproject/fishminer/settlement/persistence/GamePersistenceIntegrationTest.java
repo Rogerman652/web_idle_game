@@ -69,6 +69,78 @@ class GamePersistenceIntegrationTest {
         return state;
     }
 
+    @Test
+    void tradeAndAcceptedOrderSurviveReloadAndRollback() {
+        transactions.executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            var owner = player();
+            var state = create(owner, world);
+            long now = config.releases().lastKey();
+            assertTrue(engine.advance(state, now));
+            state.coins = 100;
+            var offer = json.valueToTree(engine.estate(state)).at("/commerce/offers/0/id").asText();
+            engine.execute(state, "estate/action", json.createObjectNode().put("action", "guild.accept")
+                    .put("target", offer).put("quantity", "1"));
+            engine.execute(state, "activities/start", json.createObjectNode().put("type", "TRADE")
+                    .put("targetCode", "乌坦城 → 青山镇"));
+            assertTrue(engine.advance(state, now + 900000));
+            state.stateVersion++;
+            repository.save(state);
+            var loaded = repository.find(owner, true);
+            assertEquals(state.commerce.voyage, loaded.commerce.voyage);
+            assertEquals(state.commerce.accepted, loaded.commerce.accepted);
+            assertTrue(engine.advance(loaded, now + 1800000));
+            loaded.stateVersion++;
+            repository.save(loaded);
+            var paid = repository.find(owner, true);
+            assertEquals(150, paid.coins);
+            assertEquals(5, paid.commerce.reputation);
+            assertEquals(2, paid.commerce.ledger.size());
+        });
+    }
+
+    @Test
+    void concurrentDeliveryPaysExactlyOnceAndRollbackRestoresContract() throws Exception {
+        UUID owner = player();
+        var body = transactions.execute(tx -> {
+            var state = create(owner, world);
+            assertTrue(engine.advance(state, Math.max(config.releases().lastKey(), System.currentTimeMillis())));
+            var offer = json.valueToTree(engine.estate(state)).at("/commerce/offers/0");
+            var stack = new GameState.Stack();
+            stack.itemCode = offer.get("item").asText();
+            stack.quantity = offer.get("quantity").asLong();
+            state.inventory.add(stack);
+            var accept = json.createObjectNode().put("action", "guild.accept")
+                    .put("target", offer.get("id").asText()).put("quantity", "1");
+            engine.execute(state, "estate/action", accept);
+            state.stateVersion++;
+            repository.save(state);
+            return accept.put("action", "guild.deliver");
+        });
+        String path = "estate/action";
+        transactions.executeWithoutResult(tx -> {
+            assertEquals(200, service.command(owner, path, body, key).status());
+            tx.setRollbackOnly();
+        });
+        var before = transactions.execute(tx -> repository.find(owner, false));
+        assertEquals(0, before.coins);
+        assertEquals(1, before.commerce.accepted.size());
+        var barrier = new CyclicBarrier(2);
+        Callable<Integer> deliver = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return service.command(owner, path, body, key).status();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (var reply : pool.invokeAll(List.of(deliver, deliver))) assertEquals(200, reply.get());
+        }
+        assertEquals(422, service.command(owner, path, body, UUID.randomUUID()).status());
+        var after = transactions.execute(tx -> repository.find(owner, false));
+        assertEquals(300, after.coins);
+        assertEquals(20, after.commerce.reputation);
+        assertTrue(after.commerce.accepted.isEmpty());
+        assertEquals(1, after.commerce.ledger.size());
+    }
+
     private void gather(GameState state) {
         engine.execute(state, "activities/start",
                 json.createObjectNode().put("type", "GATHERING").put("targetCode", "凝血草"));
@@ -91,6 +163,7 @@ class GamePersistenceIntegrationTest {
             second.slotEnhancements.put("武器", 3);
             second.wolfKills = 20;
             second.coins = 1000;
+            second.commerce.reputation = 800;
             second.purchases.add("采药");
             second.buildings.put("修炼室", 1);
             second.studyBoostMs = new Fraction(11, 3);
@@ -105,6 +178,7 @@ class GamePersistenceIntegrationTest {
             assertTrue(repository.find(player, true).slotEnhancements.isEmpty());
             assertEquals(0, repository.find(player, true).wolfKills);
             assertEquals(0, repository.find(player, true).coins);
+            assertEquals(0, repository.find(player, true).commerce.reputation);
             assertTrue(repository.find(player, true).purchases.isEmpty());
             assertTrue(repository.find(player, true).buildings.isEmpty());
             assertEquals(Fraction.ZERO, repository.find(player, true).power);
@@ -144,6 +218,40 @@ class GamePersistenceIntegrationTest {
                     Integer.class, other, second.characterId));
             assertEquals(0, db.queryForObject("SELECT count(*) FROM settlement_segment WHERE world_id=?", Integer.class, other));
         });
+    }
+
+    @Test
+    void expandedPurchaseRollsBackAndCannotSpendSameCoinsTwice() throws Exception {
+        UUID owner = player();
+        transactions.executeWithoutResult(tx -> {
+            var s = create(owner, world);
+            assertTrue(engine.advance(s, Math.max(config.releases().lastKey(), System.currentTimeMillis())));
+            s.coins = 40;
+            s.stateVersion++;
+            repository.save(s);
+        });
+        var buy = json.createObjectNode().put("action", "market.buy").put("target", "铁锭").put("quantity", "1");
+        String path = "estate/action";
+        assertEquals(422, service.command(owner, path, buy.deepCopy().put("target", "灵芝"), UUID.randomUUID()).status());
+        transactions.executeWithoutResult(tx -> {
+            assertEquals(200, service.command(owner, path, buy, key).status());
+            tx.setRollbackOnly();
+        });
+        transactions.executeWithoutResult(tx -> assertEquals(40, repository.find(owner, false).coins));
+        var barrier = new CyclicBarrier(2);
+        Callable<Integer> purchase = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return service.command(owner, path, buy, key).status();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (var reply : pool.invokeAll(List.of(purchase, purchase))) assertEquals(200, reply.get());
+        }
+        assertEquals(422, service.command(owner, path, buy, UUID.randomUUID()).status());
+        var saved = transactions.execute(tx -> repository.find(owner, false));
+        assertEquals(0, saved.coins);
+        assertEquals(1L, saved.discoveries.get("铁锭"));
+        assertEquals(1L, saved.inventory.stream().filter(i -> "铁锭".equals(i.itemCode))
+                .mapToLong(i -> i.quantity).sum());
     }
 
     @Test
@@ -201,6 +309,52 @@ class GamePersistenceIntegrationTest {
         assertEquals(gathered + 6, after.discoveries.get("凝血草"));
         assertEquals(gathered - 2 + 6, after.inventory.stream().filter(i -> "凝血草".equals(i.itemCode))
                 .mapToLong(i -> i.quantity).sum());
+    }
+
+    @Test
+    void automatedPlotsSurviveRollbackReplayAndConcurrentSync() throws Exception {
+        UUID owner = player(), other = UUID.randomUUID();
+        transactions.executeWithoutResult(tx -> {
+            db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
+            create(owner, other);
+            var s = create(owner, world);
+            assertTrue(engine.advance(s, Math.max(config.releases().lastKey(), System.currentTimeMillis())));
+            s.coins = 18;
+            s.buildings.put("灵植傀儡", 2);
+            s.gardenReserve = 10;
+            s.stateVersion++;
+            repository.save(s);
+        });
+        var auto = json.createObjectNode().put("action", "garden.auto").put("target", "1:凝血草").put("quantity", "1");
+        transactions.executeWithoutResult(tx -> {
+            assertEquals(200, service.command(owner, "estate/action", auto, key).status());
+            tx.setRollbackOnly();
+        });
+        transactions.executeWithoutResult(tx -> assertTrue(repository.find(owner, false).gardenAuto.isEmpty()));
+        for (int i = 0; i < 2; i++) assertEquals(200, service.command(owner, "estate/action", auto, key).status());
+        long end = transactions.execute(tx -> repository.find(owner, false).plots.get("1").readyAtMs() + 1800000);
+        var barrier = new CyclicBarrier(2);
+        Callable<Void> sync = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            transactions.executeWithoutResult(tx -> {
+                var s = repository.find(owner, true);
+                assertTrue(engine.advance(s, end));
+                s.stateVersion++;
+                repository.save(s);
+            });
+            return null;
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (var result : pool.invokeAll(List.of(sync, sync))) result.get();
+        }
+        var after = transactions.execute(tx -> repository.find(owner, false));
+        assertEquals(10, after.coins);
+        assertEquals(10, after.gardenReserve);
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM inventory_stack WHERE world_id=? AND item_id=?",
+                Integer.class, other, "凝血草"));
+        assertEquals(12L, after.discoveries.get("凝血草"));
+        assertTrue(after.gardenAuto.get("1").paused());
+        assertTrue(after.plots.isEmpty());
     }
 
     private GameState.Stack addSwords(GameState state, String quality, int attack) {

@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '../store'
 import { battleSlots, equipmentChanges } from '../format'
 import type { ImprovementPreview, Item } from '../types'
+import FillMaterials from './FillMaterials.vue'
 import GamePanel from './GamePanel.vue'
 import GameButton from './GameButton.vue'
 import ProgressBar from './ProgressBar.vue'
@@ -107,6 +108,7 @@ async function confirm() {
               <RouterLink to="/forge?tab=dismantle">前往分解 →</RouterLink>
             </div>
           </template>
+          <FillMaterials :materials="[preview.material]" :purpose="(enhance ? 'ENHANCE;' : 'PROMOTE;') + item.stackId" />
           <p v-if="preview.reason" class="danger">{{ preview.reason }}</p>
           <GameButton primary :disabled="game.locked || !preview.available" @click="confirm">确认{{ verb }}</GameButton>
         </template>

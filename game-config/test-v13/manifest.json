@@ -1,0 +1,63 @@
+{
+  "version": "test-v13",
+  "profile": "test",
+  "effectiveAt": "2026-12-23T01:20:00Z",
+  "files": [
+    {
+      "path": "arts.json",
+      "sha256": "b5c4d04b5bbd072d3bd5a839479f09122757100003c302b1c1c77e20020b0264"
+    },
+    {
+      "path": "book.json",
+      "sha256": "62db0ae931dc739038dfa8926232c3f7febb59f8e4e592b26df6156c75413370"
+    },
+    {
+      "path": "character.json",
+      "sha256": "d2a76538595c55323881c35061c74128d0467f204f20716bf76098f9f99d9a56"
+    },
+    {
+      "path": "combat.json",
+      "sha256": "254e98dcbcadd0108f376a8ffec8074f5839024fd50d3a856ad5606c5223ebb9"
+    },
+    {
+      "path": "difficulty.json",
+      "sha256": "849bf438fcf6de510f0127ae5be0c48ebccac1be49091c978ff705dd1a9bb72b"
+    },
+    {
+      "path": "equipment.json",
+      "sha256": "226b4beb4629bdbbdf812c1e175af1f1a6be56297feb6d69867f07f3079fcd03"
+    },
+    {
+      "path": "garden.json",
+      "sha256": "a5809f931fdbd02d12fd219a88683d2246af0881f982da9b82cddc2ac442a87d"
+    },
+    {
+      "path": "gathering.json",
+      "sha256": "2ef6556ad58fbe510453953a7b93dddec9056a504488b79c41cf9445d0889f49"
+    },
+    {
+      "path": "growth.json",
+      "sha256": "4ecb11bc39d7e17f5c075355fa3e77edbd6f533b70827e5e8076272dc2f52c40"
+    },
+    {
+      "path": "items.json",
+      "sha256": "7a4e5d0d2c1d01f7a077e07377521da84cf264a2a443d52b0097eb5d01dd304f"
+    },
+    {
+      "path": "market.json",
+      "sha256": "8d56d0c8bdac1bff7cc652ec8d0b6394536b88b09717bb97e894a41844ef97d7"
+    },
+    {
+      "path": "recipes.json",
+      "sha256": "e599d4226b2fceecda8b8133bfaf80d95309f2f1c17d69c396d3250dec01fcef"
+    },
+    {
+      "path": "secrets.json",
+      "sha256": "85b5d864f1ecc0f7ec425bd973a96714fa3239f7abe93c9395c4ff9f9dc716e4"
+    },
+    {
+      "path": "stages.json",
+      "sha256": "e5a329ad1518521471df4ab374347818466b4ca15d6512a3da62c997b08723c4"
+    }
+  ]
+}

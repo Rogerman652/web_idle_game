@@ -1,0 +1,18 @@
+{
+  "garden": {
+    "prices": {
+      "灵田": [180, 900, 3600],
+      "修炼室": [500, 1500, 4500],
+      "聚灵井": [300, 1200]
+    },
+    "cultivationPpmPerLevel": 20000,
+    "baseYield": 6,
+    "tiers": {
+      "1": { "cost": 4, "minutes": 30 },
+      "2": { "cost": 10, "minutes": 45 },
+      "3": { "cost": 20, "minutes": 60 },
+      "4": { "cost": 30, "minutes": 90 },
+      "5": { "cost": 40, "minutes": 120 }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "version": "test-v17",
+  "profile": "test",
+  "effectiveAt": "2026-12-23T01:59:00Z",
+  "files": [
+    {
+      "path": "arts.json",
+      "sha256": "b5c4d04b5bbd072d3bd5a839479f09122757100003c302b1c1c77e20020b0264"
+    },
+    {
+      "path": "book.json",
+      "sha256": "62db0ae931dc739038dfa8926232c3f7febb59f8e4e592b26df6156c75413370"
+    },
+    {
+      "path": "character.json",
+      "sha256": "d2a76538595c55323881c35061c74128d0467f204f20716bf76098f9f99d9a56"
+    },
+    {
+      "path": "combat.json",
+      "sha256": "254e98dcbcadd0108f376a8ffec8074f5839024fd50d3a856ad5606c5223ebb9"
+    },
+    {
+      "path": "difficulty.json",
+      "sha256": "849bf438fcf6de510f0127ae5be0c48ebccac1be49091c978ff705dd1a9bb72b"
+    },
+    {
+      "path": "equipment.json",
+      "sha256": "226b4beb4629bdbbdf812c1e175af1f1a6be56297feb6d69867f07f3079fcd03"
+    },
+    {
+      "path": "garden.json",
+      "sha256": "2f4c5c4a203f67c845ea597693650eb991bfd5518f4e8c70f420359cc0118a47"
+    },
+    {
+      "path": "gathering.json",
+      "sha256": "2ef6556ad58fbe510453953a7b93dddec9056a504488b79c41cf9445d0889f49"
+    },
+    {
+      "path": "growth.json",
+      "sha256": "4ecb11bc39d7e17f5c075355fa3e77edbd6f533b70827e5e8076272dc2f52c40"
+    },
+    {
+      "path": "items.json",
+      "sha256": "7a4e5d0d2c1d01f7a077e07377521da84cf264a2a443d52b0097eb5d01dd304f"
+    },
+    {
+      "path": "market.json",
+      "sha256": "fb4b9f1b6729453faa0878fd9540be892eacd8060d95bc5547b5c9fec627d46b"
+    },
+    {
+      "path": "recipes.json",
+      "sha256": "e599d4226b2fceecda8b8133bfaf80d95309f2f1c17d69c396d3250dec01fcef"
+    },
+    {
+      "path": "secrets.json",
+      "sha256": "85b5d864f1ecc0f7ec425bd973a96714fa3239f7abe93c9395c4ff9f9dc716e4"
+    },
+    {
+      "path": "stages.json",
+      "sha256": "e5a329ad1518521471df4ab374347818466b4ca15d6512a3da62c997b08723c4"
+    },
+    {
+      "path": "commerce.json",
+      "sha256": "80a14fba2c7aba36233df03404bcfc0d6105583ad456b26a872a6c6df3574e7a"
+    }
+  ]
+}

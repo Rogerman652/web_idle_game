@@ -13,7 +13,7 @@ interface Plot {
   quantity: number
 }
 interface Building {
-  name: '灵田' | '聚灵井' | '修炼室'
+  name: '灵田' | '聚灵井' | '修炼室' | '灵植傀儡'
   level: number
   nextPrice: number
 }
@@ -24,6 +24,8 @@ export interface GardenView {
   cultivationPpmPerLevel: number
   crops: Crop[]
   buildings: Building[]
+  reserve?: string
+  auto?: Record<string, { mode: string; paused: boolean } | undefined>
   plots: Record<string, Plot | undefined>
 }
 </script>
@@ -44,6 +46,12 @@ const game = useGame()
 const garden = computed(() => game.saved?.garden)
 const clock = computed(() => Math.max(game.saved?.settledAtMs ?? 0, props.now))
 const selected = ref('')
+const puppet = computed(() => garden.value?.buildings.find(b => b.name === '灵植傀儡')?.level ?? 0)
+const modes = ref<Record<number, string>>({})
+const reserveDraft = ref<string>()
+const reserve = computed(() => reserveDraft.value ?? garden.value?.reserve ?? '0')
+const validReserve = computed(() => /^(0|[1-9][0-9]{0,18})$/.test(reserve.value)
+  && BigInt(reserve.value) <= 9223372036854775807n)
 const crop = computed(() => {
   const crops = garden.value?.crops
   return crops?.find(c => c.item === selected.value) ?? crops?.[0]
@@ -54,7 +62,10 @@ const fields = computed(() => {
   return Array.from({ length: g.fieldCount }, (_, index) => {
     const slot = index + 1
     const plot = g.plots[slot]
-    return { slot, plot, ready: !!plot && clock.value >= plot.readyAtMs }
+    const auto = g.auto?.[slot]
+    const mode = modes.value[slot] ?? auto?.mode ?? 'off'
+    const seed = g.crops.find(c => c.item === mode)
+    return { slot, plot, auto, mode, seed, ready: !!plot && clock.value >= plot.readyAtMs }
   })
 })
 const confirm = ref<Building>()
@@ -63,6 +74,7 @@ const shortage = (cost: number) => Math.max(0, cost - Number(garden.value?.coins
 
 function effect(b: Building, level: number) {
   switch (b.name) {
+    case '灵植傀儡': return ['手动照料', '自动收获', '自动收获与循环播种'][level]
     case '灵田': return (level + 1) + ' 块地'
     case '修炼室': return '基础修炼 +' + percent(level * (garden.value?.cultivationPpmPerLevel ?? 0))
     case '聚灵井': return '播种产量 +' + level + ' 株'
@@ -78,6 +90,14 @@ async function act(action: string, target: string) {
     const plot = garden.value?.plots[key]
     const result = await estateAction('garden.' + action, target)
     if (!result) return
+    if (action === 'auto') {
+      delete modes.value[Number(key)]
+      game.notice = '灵田 ' + key + (garden.value?.auto?.[key]?.paused ? ' 已暂停，请检查地块提示。' : ' 照料设置已保存。')
+    }
+    if (action === 'reserve') {
+      reserveDraft.value = undefined
+      game.notice = '自动播种保留额已更新。'
+    }
     if (action === 'harvest' && plot) game.notice = '已收获' + plot.item + ' × ' + plot.quantity + '，已放入背包。'
     if (action === 'plant') game.notice = '已在灵田 ' + key + ' 播种' + value + '。'
     if (action === 'upgrade') game.notice = key + '已升至 Lv.' + value + '。'
@@ -112,17 +132,28 @@ async function act(action: string, target: string) {
           </div>
         </div>
       </div>
+      <div v-if="puppet >= 2" class="reserve">
+        <label>自动播种保留金币
+          <input inputmode="numeric" maxlength="19" :value="reserve"
+            @input="reserveDraft = ($event.target as HTMLInputElement).value" />
+        </label>
+        <GameButton :disabled="game.locked || !validReserve || reserve === garden.reserve"
+          @click="act('reserve', reserve)">保存保留额</GameButton>
+        <small :class="{ danger: !validReserve }">{{ validReserve
+          ? '仅限制自动播种。余额不足时先收获再暂停，补足后需手动恢复。'
+          : '请输入 0 到 9223372036854775807 的整数，不要加前导零。' }}</small>
+      </div>
       <div class="plots">
-        <article v-for="{slot, plot, ready} in fields" :key="slot" :class="{ planted: plot }">
+        <article v-for="{slot, plot, ready, auto, mode, seed} in fields" :key="slot" :class="{ planted: plot }">
           <div class="split plot-heading">
             <b>灵田 {{ slot }}</b>
-            <small :class="{ accent: plot }">{{ plot ? ready ? '已到收获时间' : '生长中' : '空地' }}</small>
+            <small :class="{ accent: plot }">{{ plot ? ready ? auto && !auto.paused ? '等待自动结算' : '已到收获时间' : '生长中' : '空地' }}</small>
           </div>
           <template v-if="plot">
             <div class="estimate"><InkIcon :code="plot.item" /> {{ plot.item }} × {{ plot.quantity }}</div>
             <ProgressBar title="剩余时间" :value="clock - plot.plantedAtMs" :max="plot.readyAtMs - plot.plantedAtMs"
               :caption="duration(Math.ceil((plot.readyAtMs - clock) / 1000) * 1000)" />
-            <GameButton primary :busy="pending === slot + ':' + plot.plantedAtMs"
+            <GameButton v-if="!auto || auto.paused" primary :busy="pending === slot + ':' + plot.plantedAtMs"
               :disabled="game.locked || !ready" @click="act('harvest', slot + ':' + plot.plantedAtMs)">
               收获{{ plot.item }}
             </GameButton>
@@ -136,6 +167,26 @@ async function act(action: string, target: string) {
               播种{{ crop.item }} · {{ crop.cost }} 金币
             </GameButton>
           </template>
+          <div v-if="puppet" class="automation">
+            <label>灵植傀儡 · Lv.{{ puppet }}
+              <select :value="mode" :disabled="game.locked" @change="modes[slot] = ($event.target as HTMLSelectElement).value">
+                <option value="off">关闭 · 手动照料</option>
+                <option value="harvest">仅自动收获</option>
+                <template v-if="puppet >= 2">
+                  <option v-for="c in garden.crops" :key="c.item" :value="c.item" :disabled="c.level > garden.herbalLevel">
+                    循环种植{{ c.item }} · {{ c.cost }} 金币/轮{{ c.level > garden.herbalLevel ? '（需采药 Lv.' + c.level + '）' : '' }}
+                  </option>
+                </template>
+              </select>
+            </label>
+            <small v-if="auto?.paused" class="danger">已暂停 · {{ plot ? '药材数量超出上限' : '可用金币不足或受保留额限制' }}，请手动恢复。</small>
+            <small v-if="seed">{{ plot ? '本轮收获后' : '启用后立即' }}播种{{ seed.item }}，离线也会自动扣费。</small>
+            <small v-else-if="mode === 'harvest'">成熟后自动入背包，不再续种。</small>
+            <GameButton v-if="auto?.paused || mode !== (auto?.mode ?? 'off')" :disabled="game.locked"
+              @click="act('auto', slot + ':' + mode)">
+              {{ auto?.paused && mode === auto.mode ? '恢复照料' : '保存照料设置' }}
+            </GameButton>
+          </div>
         </article>
       </div>
       <small>按角色游戏时间估算，收获以服务端结算为准。灵田不提供采药经验和熟练度。</small>
@@ -171,6 +222,12 @@ async function act(action: string, target: string) {
 </template>
 
 <style scoped>
+.reserve { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.reserve small { flex-basis: 100%; }
+.reserve label, .automation label { margin: 0; }
+.automation { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.automation, .automation label, .automation select, article { min-width: 0; }
+.automation select { width: 100%; }
 .seed, .plots {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));

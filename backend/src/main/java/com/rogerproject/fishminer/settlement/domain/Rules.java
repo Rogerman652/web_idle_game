@@ -263,6 +263,7 @@ final class Rules {
             case "CULTIVATION" -> t.targetCode == null;
             case "GATHERING", "CRAFTING" -> t.targetCode != null && !recipe(t).isMissingNode();
             case "STUDY" -> t.targetCode != null && s.arts.containsKey(t.targetCode);
+            case "TRADE" -> t.targetCode != null && Commerce.config(this).path("routes").has(t.targetCode);
             case "SECRET" -> t.targetCode != null && c.path("secrets").has(t.targetCode);
             case "HUNTING" -> t.targetCode != null && c.path("monsters").has(t.targetCode);
             default -> false;
@@ -281,6 +282,8 @@ final class Rules {
     boolean periodic(Target t) { return "GATHERING".equals(t.type) || "CRAFTING".equals(t.type); }
 
     boolean unlocked(Target t) {
+        if ("TRADE".equals(t.type)) return s.stageIndex >= Commerce.config(this).path("routes")
+                .path(t.targetCode).path("minStageIndex").asInt();
         if ("SECRET".equals(t.type)) {
             var zone = c.path("secrets").path(t.targetCode);
             return secretLock(zone).isEmpty();
@@ -314,11 +317,13 @@ final class Rules {
         if (!valid(t)) return "目标已下架";
         if (!unlocked(t)) {
             return switch (t.type) {
+                case "TRADE" -> "境界不足，商路尚未开放";
                 case "SECRET" -> secretLock(c.path("secrets").path(t.targetCode));
                 case "HUNTING" -> "需达到斗师前期";
                 default -> "技能等级或配方尚未解锁";
             };
         }
+        if ("TRADE".equals(t.type)) return s.commerce.reason(this, t);
         if (usesHuntRound(t)) {
             var hunt = new Hunting(this);
             var round = same(t) ? s.activity.huntRound : hunt.plan(t.targetCode);
@@ -362,6 +367,12 @@ final class Rules {
         result.put("qualityPpm", Map.of());
         result.put("nextReward", "");
         result.put("effect", "");
+        if ("TRADE".equals(t.type)) {
+            var quote = same(t) ? s.commerce.voyage : s.commerce.plan(this, t.targetCode);
+            result.put("periodMs", quote.periodMs());
+            result.put("nextReward", quote.profit() + " 金币");
+            result.put("effect", "冻结本金 " + quote.principal() + " 金币，停止退还");
+        }
         if (usesHuntRound(t)) new Hunting(this).preview(t, result, missing);
         if (periodic(t)) new Production(this, t).preview(result, missing);
         return result;
@@ -383,12 +394,14 @@ final class Rules {
         }
         s.activity = a;
         segment(s.settledAtMs, s.settledAtMs);
+        if ("TRADE".equals(a.type)) s.commerce.depart(this);
         if (usesHuntRound(a)) a.huntRound = new Hunting(this).plan(a.targetCode);
         else if ("HUNTING".equals(a.type)) new Combat(this).tick(true);
     }
 
     void stop(String cause, boolean auto) {
         Activity a = s.activity;
+        if ("TRADE".equals(a.type)) s.commerce.refund(this);
         var def = s.defaultActivity;
         boolean restart = auto && def != null && !same(def) && reason(def).isEmpty()
                 && !(a.type.equals("HUNTING") && def.type.equals("HUNTING"));
@@ -452,6 +465,7 @@ final class Rules {
         if (a == null) return end;
         Fraction delay;
         switch (a.type) {
+            case "TRADE" -> delay = Fraction.ONE.sub(a.progress).mul(s.commerce.voyage.periodMs());
             case "HUNTING", "SECRET" -> {
                 if (!roundHunt()) return new Combat(this).nextTime(end);
                 delay = Fraction.ONE.sub(a.progress).mul(a.huntRound.periodMs());
@@ -481,7 +495,19 @@ final class Rules {
         while (s.activity != null && remaining.compareTo(Fraction.ZERO) > 0) {
             a = s.activity;
             count++;
-            if (a.type.equals("HUNTING") || a.type.equals("SECRET")) {
+            if (a.type.equals("TRADE")) {
+                long period = s.commerce.voyage.periodMs();
+                var need = Fraction.ONE.sub(a.progress).mul(period);
+                if (remaining.compareTo(need) < 0) {
+                    a.progress = a.progress.add(remaining.div(period));
+                    break;
+                }
+                remaining = remaining.sub(need);
+                s.settledAtMs = end;
+                a.progress = Fraction.ZERO;
+                segment(end, end);
+                s.commerce.complete(this);
+            } else if (a.type.equals("HUNTING") || a.type.equals("SECRET")) {
                 if (!roundHunt()) break;
                 var need = Fraction.ONE.sub(a.progress).mul(a.huntRound.periodMs());
                 if (remaining.compareTo(need) < 0) {

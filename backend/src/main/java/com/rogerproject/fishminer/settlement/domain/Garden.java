@@ -11,23 +11,29 @@ import static com.rogerproject.fishminer.settlement.domain.Rules.rejected;
 
 public final class Garden {
     private static final String FIELD = "灵田", ROOM = "修炼室", WELL = "聚灵井";
+    private static final String PUPPET = "灵植傀儡", HARVEST = "harvest";
     private static final Set<String> BUILDINGS = Set.of(FIELD, ROOM, WELL);
+    public record Automation(String mode, boolean paused) {}
 
     public record Building(String name, int level, int nextPrice) {}
     public record Crop(String item, int level, int cost, int minutes, int quantity) {}
     public record View(String coins, int herbalLevel, int fieldCount, int cultivationPpmPerLevel,
-                       List<Building> buildings, List<Crop> crops, Map<String, Plot> plots) {}
+                       List<Building> buildings, List<Crop> crops, Map<String, Plot> plots,
+                       String reserve, Map<String, Automation> auto) {}
 
     private Garden() {}
 
     public static void validate(JsonNode c) {
         var config = c.path("garden");
         var prices = config.path("prices");
-        if (!prices.isObject() || prices.size() != BUILDINGS.size()
+        boolean automated = "test-v17".equals(c.path("version").asText());
+        var names = automated ? Set.of(FIELD, ROOM, WELL, PUPPET) : BUILDINGS;
+        if (!prices.isObject() || prices.size() != names.size()
+                || automated && prices.path(PUPPET).size() != 2
                 || !positive(config.path("baseYield"), 10000)
                 || !positive(config.path("cultivationPpmPerLevel"), Rules.PPM))
             throw new IllegalStateException("洞府配置无效");
-        for (String name : BUILDINGS) {
+        for (String name : names) {
             var levels = prices.path(name);
             if (!levels.isArray() || levels.isEmpty() || levels.size() > 100)
                 throw new IllegalStateException("洞府建筑等级无效 " + name);
@@ -84,11 +90,22 @@ public final class Garden {
             if (isHerb(task.getValue())) crops.add(crop(r, task.getKey()));
         }
         return new View(Long.toString(r.s.coins), r.s.skills.get("采药").level, fields(r),
-                config.path("cultivationPpmPerLevel").asInt(), buildings, crops, Map.copyOf(r.s.plots));
+                config.path("cultivationPpmPerLevel").asInt(), buildings, crops, Map.copyOf(r.s.plots),
+                Long.toString(r.s.gardenReserve), Map.copyOf(r.s.gardenAuto));
     }
 
     static void act(Rules r, String action, String target, long quantity) {
         if (!r.c.has("garden") || quantity != 1 || target == null) throw invalid();
+        if ("garden.reserve".equals(action)) {
+            requireLevel(r, 2);
+            if (!target.matches("0|[1-9][0-9]{0,18}")) throw invalid();
+            try {
+                r.s.gardenReserve = Long.parseLong(target);
+            } catch (NumberFormatException overflow) {
+                throw invalid();
+            }
+            return;
+        }
         int cut = target.indexOf(':');
         if (cut <= 0 || cut == target.length() - 1) throw invalid();
         String key = target.substring(0, cut);
@@ -99,34 +116,97 @@ public final class Garden {
         }
         if (!key.matches("[1-9][0-9]{0,2}") || Integer.parseInt(key) > fields(r)) throw invalid();
         switch (action) {
+            case "garden.auto" -> configure(r, key, value);
             case "garden.plant" -> plant(r, key, value);
             case "garden.harvest" -> harvest(r, key, value);
             default -> throw invalid();
         }
     }
 
-    private static void pay(GameState s, int cost) {
-        if (s.coins < cost) throw rejected("金币不足，还差 " + (cost - s.coins) + " 金币");
-        s.coins -= cost;
-    }
-
     private static void upgrade(Rules r, String name, String value) {
-        if (!BUILDINGS.contains(name)) throw invalid();
+        if (!r.c.at("/garden/prices").has(name)) throw invalid();
         int level = r.s.buildings.getOrDefault(name, 0);
         var prices = r.c.path("garden").path("prices").path(name);
         if (level >= prices.size()) throw rejected(name + "已满级");
         if (!Integer.toString(level + 1).equals(value)) throw rejected("建筑等级已变化，请重新确认");
-        pay(r.s, prices.get(level).asInt());
+        r.s.commerce.change(r, -prices.get(level).asLong(), "洞府 · " + name);
         r.s.buildings.put(name, level + 1);
+    }
+
+    private static void requireLevel(Rules r, int level) {
+        if (!r.c.at("/garden/prices").has(PUPPET) || r.s.buildings.getOrDefault(PUPPET, 0) < level)
+            throw rejected("需要灵植傀儡 Lv." + level);
+    }
+
+    private static void configure(Rules r, String field, String mode) {
+        requireLevel(r, 1);
+        if ("off".equals(mode)) {
+            r.s.gardenAuto.remove(field);
+            return;
+        }
+        if (!HARVEST.equals(mode)) {
+            requireLevel(r, 2);
+            unlockedCrop(r, mode);
+        }
+        r.s.gardenAuto.put(field, new Automation(mode, false));
+        tend(r, field, mode);
+    }
+
+    static long nextTime(Rules r, long end) {
+        if (r.s.gardenAuto.isEmpty()) return end;
+        for (var entry : r.s.gardenAuto.entrySet()) {
+            var plot = r.s.plots.get(entry.getKey());
+            if (plot != null && !entry.getValue().paused()) end = Math.min(end, plot.readyAtMs());
+        }
+        return end;
+    }
+
+    static int settle(Rules r) {
+        if (r.s.gardenAuto.isEmpty()) return 0;
+        int count = 0;
+        // 同刻主活动已结算。按地块编号分配可用金币，避免依赖存档映射的遍历顺序。
+        for (int i = 1; i <= fields(r); i++) {
+            String field = Integer.toString(i);
+            var auto = r.s.gardenAuto.get(field);
+            var plot = r.s.plots.get(field);
+            if (auto != null && !auto.paused() && plot != null && plot.readyAtMs() <= r.s.settledAtMs) {
+                tend(r, field, auto.mode());
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void tend(Rules r, String field, String mode) {
+        var plot = r.s.plots.get(field);
+        if (plot != null) {
+            if (plot.readyAtMs() > r.s.settledAtMs) return;
+            if (!canReceive(r, plot)) {
+                r.s.gardenAuto.put(field, new Automation(mode, true));
+                return;
+            }
+            harvest(r, field, Long.toString(plot.plantedAtMs()));
+        }
+        if (HARVEST.equals(mode)) return;
+        if (r.s.coins - r.s.gardenReserve < crop(r, mode).cost()) {
+            r.s.gardenAuto.put(field, new Automation(mode, true));
+            return;
+        }
+        plant(r, field, mode);
+    }
+
+    private static Crop unlockedCrop(Rules r, String item) {
+        var crop = crop(r, item);
+        if (r.s.skills.get("采药").level < crop.level()) throw rejected("需要采药 Lv." + crop.level());
+        return crop;
     }
 
     private static void plant(Rules r, String field, String item) {
         if (r.s.plots.containsKey(field)) throw rejected("该地块已有作物");
-        var crop = crop(r, item);
-        if (r.s.skills.get("采药").level < crop.level()) throw rejected("需要采药 Lv." + crop.level());
+        var crop = unlockedCrop(r, item);
         long planted = r.s.settledAtMs;
         long ready = Math.addExact(planted, crop.minutes() * 60_000L);
-        pay(r.s, crop.cost());
+        r.s.commerce.change(r, -crop.cost(), "播种 · " + item);
         r.s.plots.put(field, new Plot(item, planted, ready, crop.quantity()));
     }
 
@@ -135,12 +215,14 @@ public final class Garden {
         if (plot == null || !Long.toString(plot.plantedAtMs()).equals(planted))
             throw rejected("该批药材已收获，请查看当前地块");
         if (r.s.settledAtMs < plot.readyAtMs()) throw rejected("药材尚未成熟");
-        if (Long.MAX_VALUE - r.owned(plot.item()) < plot.quantity()) throw rejected("背包数量超出上限");
-        // 手动领取走背包和发现记录，不写入同时运行的主挂机收益。
-        if (Long.MAX_VALUE - r.owned(plot.item()) < plot.quantity()
-                || Long.MAX_VALUE - r.s.discoveries.getOrDefault(plot.item(), 0L) < plot.quantity())
-            throw rejected("药材数量超出上限");
+        if (!canReceive(r, plot)) throw rejected("药材数量超出上限");
+        // 手动和自动收获均不写入主挂机报告。
         r.give(plot.item(), plot.quantity(), 0, false);
         r.s.plots.remove(field);
+    }
+
+    private static boolean canReceive(Rules r, Plot plot) {
+        return Long.MAX_VALUE - r.owned(plot.item()) >= plot.quantity()
+                && Long.MAX_VALUE - r.s.discoveries.getOrDefault(plot.item(), 0L) >= plot.quantity();
     }
 }

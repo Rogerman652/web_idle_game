@@ -20,7 +20,7 @@ final class GameConfigValidator {
 
     static void check(JsonNode root) {
         checkCharacter(root);
-        if ("test-v12".equals(root.path("version").asText())) {
+        if (Set.of("test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17").contains(root.path("version").asText())) {
             Market.validate(root);
             Garden.validate(root);
             CollectionBook.validate(root);
@@ -249,7 +249,7 @@ final class GameConfigValidator {
     }
 
     private static boolean secretVersion(JsonNode root) {
-        return Set.of("test-v10", "test-v11", "test-v12").contains(root.path("version").asText());
+        return Set.of("test-v10", "test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17").contains(root.path("version").asText());
     }
 
     private static boolean difficulty(JsonNode root) {
@@ -501,7 +501,7 @@ final class GameConfigValidator {
         }
         require(sum == ONE, "品质概率之和");
         var items = object(root, "items");
-        boolean six = Set.of("test-v11", "test-v12").contains(root.path("version").asText());
+        boolean six = Set.of("test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17").contains(root.path("version").asText());
         var slots = six ? Set.of("武器", "护甲", "头盔", "战靴", "戒指", "项链") : Set.of("武器", "护甲", "饰品");
         if (six) {
             var rating = object(root, "combatRating");

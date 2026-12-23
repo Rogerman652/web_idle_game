@@ -284,7 +284,8 @@ final class Operations {
     }
 
     Map<String,Object> breakthrough(String action, JsonNode args) {
-        boolean preview = action.equals("breakthrough/preview");
+        boolean quote = action.equals("quote");
+        boolean preview = quote || action.equals("breakthrough/preview");
         boolean confirm = action.equals("breakthrough/confirm");
         if (!preview) {
             if (!confirm && !action.equals("breakthrough/cancel")) throw invalid();
@@ -324,6 +325,7 @@ final class Operations {
         if (seal != null) materials.add(r.material(seal, sealCount));
         if (pill != null) materials.add(r.material(pill, 1));
         var missing = materials.stream().filter(m -> !m.get("shortage").equals("0")).toList();
+        if (quote) return Map.of("missing", missing);
         String reason = !r.full() ? "修为不足"
                 : missing.isEmpty() ? "" : "材料不足";
         long required = stages.get(next - 1).path("required").asLong();

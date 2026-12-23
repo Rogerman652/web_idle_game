@@ -38,19 +38,20 @@ public class GameController {
     }
 
     @PostMapping("/estate/action")
-    @Operation(summary = "佩戴称号、商店交易与洞府操作", description = "传 action、target 和正整数字符串 quantity，目标和数量按操作复核。")
+    @Operation(summary = "佩戴称号、坊市补齐、商会订单、建设与洞府操作", description = "传 action、target 和正整数字符串 quantity，目标和数量按操作复核。")
     public ResponseEntity<ApiResponse> estate(@RequestBody JsonNode body,
                                                @RequestHeader(value=KEY, required=false) String key) {
         only(body, "action", "target", "quantity");
         oneOf(body, "action", "book.wear", "book.clear", "market.sell", "market.buy", "market.upgrade",
-                "garden.plant", "garden.harvest", "garden.upgrade");
+                "market.fill", "guild.accept", "guild.drop", "guild.deliver", "guild.build",
+                "garden.plant", "garden.harvest", "garden.upgrade", "garden.auto", "garden.reserve");
         string(body, "target");
         numberString(body, "quantity", false);
         return command("estate/action", body, Api.requestId(key));
     }
 
     @PostMapping("/activities/start")
-    @Operation(summary = "开始或切换活动", description = "传 type 与 targetCode，修炼目标为空。")
+    @Operation(summary = "开始或切换活动", description = "传 type 与 targetCode，修炼目标为空。TRADE 传商队路线，自动续运。")
     public ResponseEntity<ApiResponse> start(@RequestBody JsonNode body,
                                              @RequestHeader(value=KEY, required=false) String key) {
         target(body);
@@ -291,7 +292,7 @@ public class GameController {
 
     private static void target(JsonNode body) {
         only(body, "type", "targetCode");
-        oneOf(body, "type", "CULTIVATION", "GATHERING", "CRAFTING", "STUDY", "HUNTING", "SECRET");
+        oneOf(body, "type", "CULTIVATION", "GATHERING", "CRAFTING", "STUDY", "HUNTING", "SECRET", "TRADE");
         if ("CULTIVATION".equals(body.path("type").textValue())) {
             if (!body.path("targetCode").isNull()) throw invalid("targetCode");
         } else string(body, "targetCode");

@@ -18,7 +18,7 @@ import DeveloperClock from './components/DeveloperClock.vue'
 const game = useGame()
 const s = computed(() => game.saved)
 const navigation = computed(() => pages.filter(p => {
-  if (p.id === 'book' || p.id === 'market' || p.id === 'garden') return !!s.value?.[p.id]
+  if (p.id === 'commerce' || p.id === 'book' || p.id === 'market' || p.id === 'garden') return !!s.value?.[p.id]
   return p.type !== 'SECRET' || s.value?.tempering
 }))
 const route = useRoute(),

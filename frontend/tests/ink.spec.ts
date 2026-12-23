@@ -7,7 +7,7 @@ import ItemSlot from '../src/components/ItemSlot.vue'
 import InkIcon from '../src/components/InkIcon.vue'
 
 it('matches the eight navigation images and text fallbacks for new pages', () => {
-  const labels: Record<string, string> = { secret: '秘', forge: '器', book: '鉴', market: '商', garden: '府' }
+  const labels: Record<string, string> = { secret: '秘', forge: '器', book: '鉴', market: '市', commerce: '商', garden: '府' }
   expect(pages.filter(p => !labels[p.id])).toHaveLength(8)
   expect(pages.map(p => p.id)).toEqual(expect.arrayContaining(Object.keys(labels)))
   expect(pages.find(p => p.id === 'secret')?.title).toBe('秘境')

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '../store'
 import { percent, owned } from '../format'
 import type { Breakthrough, Result } from '../types'
+import FillMaterials from './FillMaterials.vue'
 import GamePanel from './GamePanel.vue'
 import GameButton from './GameButton.vue'
 import InkIcon from './InkIcon.vue'
@@ -77,6 +78,7 @@ async function submit(confirm: boolean) {
           <InkIcon :code="m.itemCode" />{{ m.itemCode }} {{ m.owned }} / {{ m.required }}
           <span class="danger" v-if="Number(m.shortage)">缺少 {{ m.shortage }}</span>
         </p>
+        <FillMaterials :materials="plan.materials" :purpose="'BREAK;' + (plan.pillCode ?? '')" @bought="preview" />
         <p v-if="plan.reason">{{ plan.reason }}</p>
         <div class="chips" v-if="plan.attemptId">
           <GameButton :disabled="game.locked" @click="submit(false)">取消突破</GameButton>

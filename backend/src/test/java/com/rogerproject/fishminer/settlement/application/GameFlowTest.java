@@ -76,6 +76,27 @@ class GameFlowTest {
     }
 
     @Test
+    void tradeApiAndFillReplayKeepTheSameBalance() throws Exception {
+        now = CONFIG.releases().lastKey();
+        sync();
+        state.coins = 100;
+        var road = Map.of("type", "TRADE", "targetCode", "乌坦城 → 青山镇");
+        var reply = action("activities/start", road);
+        assertEquals("0", reply.at("/snapshot/market/coins").asText());
+        assertEquals(100, reply.at("/snapshot/commerce/voyage/principal").asInt());
+        assertEquals(6, reply.at("/snapshot/commerce/offers").size());
+        now += 3600000;
+        var fill = Map.of("action", "market.fill", "target", "BREAK;;凝血草:20:10;200", "quantity", "1");
+        var id = UUID.randomUUID();
+        var paid = call("estate/action", fill, id, 200);
+        assertEquals("100", paid.at("/data/snapshot/market/coins").asText());
+        assertEquals(paid.path("data"), call("estate/action", fill, id, 200).path("data"));
+        assertEquals(20, state.discoveries.get("凝血草"));
+        assertEquals("TRADE", state.activity.type);
+        assertNull(state.attempt);
+    }
+
+    @Test
     void estateApiSettlesBeforeTradeAndRejectsForgedFields() throws Exception {
         now = CONFIG.releases().lastKey();
         String path = "estate/action";

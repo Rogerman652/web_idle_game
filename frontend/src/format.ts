@@ -26,6 +26,7 @@ export const names: Record<ActivityType, string> = {
   STUDY: '参悟',
   HUNTING: '狩猎',
   SECRET: '探索',
+  TRADE: '商队贸易',
 }
 export const same = (a: Target | null, b: Target | null) =>
   a?.type === b?.type && a?.targetCode === b?.targetCode

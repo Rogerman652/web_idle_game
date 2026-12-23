@@ -106,6 +106,9 @@ final class GameView {
                 result.add(option(groups.get(name), entry.getKey(), entry.getValue()));
             }
         }
+        for (var entry : config.at("/commerce/routes").properties()) {
+            result.add(option("TRADE", entry.getKey(), entry.getValue()));
+        }
         return result;
     }
 

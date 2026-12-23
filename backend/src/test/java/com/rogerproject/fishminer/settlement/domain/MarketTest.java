@@ -9,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MarketTest {
     private static final GameConfig CONFIG = GameConfig.forTests(Path.of("../game-config"));
-    private static final long CUT = CONFIG.releases().lastKey();
+    private static final long V13 = CONFIG.releases().entrySet().stream()
+            .filter(e -> "test-v13".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
+    private static final long CUT = CONFIG.releases().lowerKey(V13);
     private final Draw draw = (seed, number, key) -> 999999;
     private final GameEngine engine = new GameEngine(CONFIG.releases(), () -> 0, 5000, draw);
     private final GameState s = engine.newGame(CUT);
@@ -89,6 +91,66 @@ class MarketTest {
         assertEquals(0, r.owned("凝血草"));
         engine.advance(s, CUT + 29286);
         assertEquals(1, r.owned("凝血草"));
+    }
+
+    @Test void expandedMarketChecksEveryRealmBeforeCharging() {
+        var current = engine.newGame(V13);
+        var rules = new Rules(current, CONFIG.version("test-v13"), draw);
+        current.coins = 1000000;
+        var goods = Market.view(rules).goods();
+        assertEquals(59, goods.size());
+        assertEquals(Map.of("百草阁", 15L, "矿石坊", 15L, "杂货铺", 18L, "丹药阁", 11L),
+                goods.stream().collect(java.util.stream.Collectors.groupingBy(Market.Good::section,
+                        java.util.stream.Collectors.counting())));
+        for (int stage = 0; stage < 15; stage++) {
+            current.stageIndex = stage;
+            goods = Market.view(rules).goods();
+            assertEquals(15 + 11 * (stage / 3), goods.stream().filter(Market.Good::unlocked).count());
+            for (var g : goods) {
+                assertTrue(g.buy() > g.sell());
+                long before = current.coins;
+                if (g.tier() > stage / 3 + 1) {
+                    assertFalse(g.unlocked());
+                    assertThrows(GameRejection.class, () -> Market.act(rules, "market.buy", g.name(), 1));
+                    assertEquals(before, current.coins);
+                    assertEquals(0, rules.owned(g.name()));
+                } else if (stage == (g.tier() - 1) * 3) {
+                    assertEquals(rules.stage().path("realm").asText(), g.requiredRealm());
+                    Market.act(rules, "market.buy", g.name(), 2);
+                    assertEquals(before - 2L * g.buy(), current.coins);
+                    assertEquals(2, rules.owned(g.name()));
+                    assertEquals(2L, current.discoveries.get(g.name()));
+                }
+            }
+        }
+        current.stageIndex = 0;
+        Market.act(rules, "market.sell", "天元丹", 1);
+        assertEquals(1, rules.owned("天元丹"));
+        assertThrows(GameRejection.class, () -> Market.act(rules, "market.buy", "筑基丹", 1));
+        assertThrows(GameRejection.class, () -> Market.act(rules, "market.buy", "铁锭", 10000));
+        ObjectNode copy = rules.c.deepCopy();
+        ((ObjectNode) copy.at("/market/buy")).remove("铁锭");
+        assertThrows(IllegalStateException.class, () -> Market.validate(copy));
+    }
+
+    @Test void crossingMarketReleaseKeepsAssetsAndProduction() {
+        long cut = V13;
+        var old = engine.newGame(cut - 15000);
+        var previous = new Rules(old, r.c, draw);
+        old.coins = 80;
+        old.purchases.add("挖矿");
+        previous.start(new GameState.Target("GATHERING", "凝血草"), null);
+        assertThrows(GameRejection.class, () -> Market.act(previous, "market.buy", "铁锭", 1));
+        assertTrue(engine.advance(old, cut));
+        assertEquals("test-v13", old.configVersion);
+        assertEquals(new Fraction(1, 2), old.activity.progress);
+        assertTrue(old.purchases.contains("挖矿"));
+        var current = new Rules(old, CONFIG.version("test-v13"), draw);
+        Market.act(current, "market.buy", "铁锭", 2);
+        assertEquals(0, old.coins);
+        assertTrue(engine.advance(old, cut + 15000));
+        assertEquals(1, current.owned("凝血草"));
+        assertEquals(2, current.owned("铁锭"));
     }
 
     @Test void invalidQuotesFailStartup() {

@@ -45,7 +45,7 @@ export interface Growth {
   plateau: boolean
   storing: boolean
 }
-export type ActivityType = 'CULTIVATION' | 'GATHERING' | 'CRAFTING' | 'STUDY' | 'HUNTING' | 'SECRET'
+export type ActivityType = 'CULTIVATION' | 'GATHERING' | 'CRAFTING' | 'STUDY' | 'HUNTING' | 'SECRET' | 'TRADE'
 export interface Secret {
   area: string
   layer: string
@@ -201,6 +201,7 @@ export interface Method {
 }
 export interface Snapshot {
   book?: import('./pages/CollectionBook.vue').BookView
+  commerce?: import('./pages/Commerce.vue').CommerceView
   market?: import('./pages/Market.vue').MarketView
   garden?: import('./pages/Garden.vue').GardenView
   tempering?: Record<string, Tempering>

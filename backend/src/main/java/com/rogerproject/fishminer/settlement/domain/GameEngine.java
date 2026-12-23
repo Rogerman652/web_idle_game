@@ -73,7 +73,9 @@ public final class GameEngine {
                 .contains(state.configVersion) && "test-v9".equals(next)
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
                 || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
-                || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])");
+                || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])")
+                || next.matches("test-v1[3-7]") && state.configVersion.matches("test-v([1-9]|1[0-6])")
+                && Integer.parseInt(next.substring(6)) > Integer.parseInt(state.configVersion.substring(6));
     }
 
     // 旧档已结算的区间不重放。跨入周期版时丢弃未完成的战场，保留计数和累计收益。
@@ -174,7 +176,12 @@ public final class GameEngine {
     public Map<String,Object> estate(GameState s) {
         var r = rules(s);
         if (!r.c.has("book")) return Map.of();
-        return Map.of("book", CollectionBook.view(r), "market", Market.view(r), "garden", Garden.view(r));
+        Map<String,Object> view = new LinkedHashMap<>();
+        view.put("book", CollectionBook.view(r));
+        view.put("market", Market.view(r));
+        view.put("garden", Garden.view(r));
+        if (r.c.has("commerce")) view.put("commerce", s.commerce.view(r));
+        return view;
     }
 
     public Map<String,Object> methodCatalog(GameState s) { return new Methods(rules(s)).catalog(); }
@@ -224,7 +231,7 @@ public final class GameEngine {
                 var day = Instant.ofEpochMilli(s.settledAtMs).atZone(SHANGHAI).toLocalDate();
                 end = Math.min(end, day.plusDays(1).atStartOfDay(SHANGHAI).toInstant().toEpochMilli());
             }
-            end = r.nextTime(end);
+            end = Garden.nextTime(r, r.nextTime(end));
             var before = s.activity;
             long previousRound = before == null ? 0 : before.roundNo;
             count += r.accrue(end);
@@ -241,6 +248,7 @@ public final class GameEngine {
                 count += new Combat(r).tick(false);
             }
             r.checkEnd();
+            count += Garden.settle(r);
             if (count >= maxEvents || nanoClock.getAsLong() - started >= 100_000_000L) break;
         }
         if (s.settledAtMs == target) s.catchupTargetAtMs = null;
@@ -267,8 +275,11 @@ public final class GameEngine {
                 if (quantity < 1 || target.isBlank()) throw invalid();
                 switch (op) {
                     case "book.wear", "book.clear" -> CollectionBook.act(r, op, target, quantity);
+                    case "guild.accept", "guild.drop", "guild.deliver", "guild.build" ->
+                            s.commerce.act(r, op, target, quantity);
+                    case "market.fill" -> Market.fill(r, target, quantity);
                     case "market.sell", "market.buy", "market.upgrade" -> Market.act(r, op, target, quantity);
-                    case "garden.plant", "garden.harvest", "garden.upgrade" -> Garden.act(r, op, target, quantity);
+                    case "garden.plant", "garden.harvest", "garden.upgrade", "garden.auto", "garden.reserve" -> Garden.act(r, op, target, quantity);
                     default -> throw invalid();
                 }
             }
