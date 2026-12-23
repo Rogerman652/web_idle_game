@@ -1,20 +1,25 @@
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { inkIcon } from '../src/ink'
+import { items } from '../../game-config/test-v20/items.json'
+import { monsters } from '../../game-config/test-v20/combat.json'
+import { secrets } from '../../game-config/test-v20/secrets.json'
+import { arts } from '../../game-config/test-v20/arts.json'
 import { pages } from '../src/navigation'
 import type { Item } from '../src/types'
 import ItemSlot from '../src/components/ItemSlot.vue'
 import InkIcon from '../src/components/InkIcon.vue'
 
-it('matches the eight navigation images and text fallbacks for new pages', () => {
+it('resolves navigation artwork and keeps new page labels on image failure', async () => {
   const labels: Record<string, string> = { secret: '秘', forge: '器', equipment: '装', book: '鉴', market: '市', commerce: '商', garden: '府' }
   expect(pages.filter(p => !labels[p.id])).toHaveLength(8)
   expect(pages.map(p => p.id)).toEqual(expect.arrayContaining(Object.keys(labels)))
   expect(pages.find(p => p.id === 'secret')?.title).toBe('秘境')
   for (const page of pages) {
     if (labels[page.id]) {
-      expect(mount(InkIcon, { props: { group: 'navigation', code: page.id } }).text()).toBe(labels[page.id])
-      continue
+      const icon = mount(InkIcon, { props: { group: 'navigation', code: page.id } })
+      await icon.get('img').trigger('error')
+      expect(icon.text()).toBe(labels[page.id])
     }
     expect(inkIcon('navigation', page.id)).toContain('/navigation/' + page.id + '.png')
   }
@@ -56,4 +61,12 @@ it('keeps item text and click behavior on missing or failed artwork and updates 
   expect(slot.text()).toContain('测试物品 × 2')
   await slot.setProps({ item: { ...item, itemCode: '铁甲', name: '铁甲' } })
   expect(slot.get('img').attributes('src')).toContain('/items/iron-armor.png')
+})
+
+it('maps every test-v20 item, monster, art and secret to its own image', () => {
+  const codes = [items, monsters, arts, secrets].flatMap(group => Object.keys(group))
+  const images = codes.map(code => inkIcon('items', code))
+  expect(images).toHaveLength(225)
+  expect(images).not.toContain(undefined)
+  expect(new Set(images).size).toBe(codes.length)
 })

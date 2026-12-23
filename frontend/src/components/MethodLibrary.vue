@@ -264,7 +264,7 @@ async function confirm() {
         <div class="choices">
           <RouterLink v-for="[name, m] in visible" :key="name" class="choice" :class="{ running: studying(name), sealed: !m.learned && !m.available }"
             :to="link({ type: 'STUDY', targetCode: name })">
-            <h3><span class="seal">{{ m.element }}</span>{{ name }}</h3>
+            <h3><InkIcon :code="name" /><span class="seal">{{ m.element }}</span>{{ name }}</h3>
             <small>{{ m.grade }} · {{ m.style }} · {{ m.stage }}</small>
             <p>{{ m.passive }}</p>
             <ProgressBar v-if="m.learned && s.arts[name].requiredXp !== '0'" :title="'熟练度 Lv.' + s.arts[name].level"
@@ -281,7 +281,7 @@ async function confirm() {
       <div v-else-if="detail" class="manuals">
         <article v-for="[name, m] in visible" :key="name" class="manual" :class="{ equipped: equipped(name) }">
           <div class="split">
-            <h3><span class="seal">{{ m.element }}</span>{{ name }}</h3>
+            <h3><InkIcon :code="name" /><span class="seal">{{ m.element }}</span>{{ name }}</h3>
             <b :class="{ accent: m.learned || m.available }">
               {{ equipped(name) ? (m.slot ? '已装备' : '主修') : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}
             </b>
