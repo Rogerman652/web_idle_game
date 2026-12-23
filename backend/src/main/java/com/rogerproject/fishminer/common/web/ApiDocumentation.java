@@ -109,6 +109,8 @@ public class ApiDocumentation {
         var attributes = attributes();
         var method = methodSchema();
         return snapshot.addProperty("attributes", attributes)
+                .addProperty("equippedSkills", new MapSchema().additionalProperties(new StringSchema()))
+                .addProperty("skillCaps", new MapSchema().additionalProperties(new IntegerSchema()))
                 .addProperty("methodCatalog", new MapSchema().additionalProperties(method))
                 .addProperty("wolfKills", new StringSchema())
                 .addProperty("arts", new MapSchema().additionalProperties(new ObjectSchema()
@@ -144,13 +146,13 @@ public class ApiDocumentation {
 
     private static ObjectSchema methodSchema() {
         var method = new ObjectSchema();
-        for (String key : new String[]{"grade","element","style","passive","stage","prerequisite"})
+        for (String key : new String[]{"grade","element","style","passive","stage","prerequisite","slot","source"})
             method.addProperty(key, new StringSchema());
         for (String key : new String[]{"learned","available","stageMet"})
             method.addProperty(key, new BooleanSchema());
-        for (String key : new String[]{"requiredLevel","ownedLevel","requiredKills","effectPpm","nextEffectPpm"})
+        for (String key : new String[]{"kills","requiredLevel","ownedLevel","requiredKills","effectPpm","nextEffectPpm"})
             method.addProperty(key, new IntegerSchema());
-        for (String key : new String[]{"bonuses","nextBonuses","skill"})
+        for (String key : new String[]{"bonuses","nextBonuses","skill","effects"})
             method.addProperty(key, new MapSchema().additionalProperties(new IntegerSchema()));
         method.addProperty("materials", new ArraySchema().items(new ObjectSchema()
                 .addProperty("itemCode", new StringSchema()).addProperty("required", new StringSchema())

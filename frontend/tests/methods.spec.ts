@@ -138,3 +138,49 @@ it('shows active insights, previews inheritance without mutation and renders the
   expect(wrapper.find('.inheritance').exists()).toBe(false)
   wrapper.unmount()
 })
+
+it('filters combat slots and confirms an atomic local preset with empty optional slots', async () => {
+  route.query.target = ''
+  setActivePinia(createPinia())
+  const game = useGame()
+  const api = vi.mocked(request)
+  const level = { level: 1, xp: '0', requiredXp: '10', effectPpm: 1500000 }
+  const snapshot = {
+    characterId: 'loadout', worldCode: 'default', stateVersion: '1', equippedMethod: '纳气诀',
+    equippedSkill: '碎石掌', equippedSkills: { SKILL: '碎石掌' }, skillCaps: { attack: 50000 },
+    arts: { 纳气诀: level, 碎石掌: level }, attributes: {}, availableActivities: [],
+    methodCatalog: {
+      纳气诀: { learned: true, element: '无' },
+      碎石掌: { learned: true, slot: 'SKILL', style: '攻击' },
+      猛虎拳: { available: true, slot: 'SKILL', style: '攻击', materials: [{ itemCode: '魔兽皮', required: '1' }] },
+      铁布衫: { slot: 'DEFENSE', style: '防御' },
+    },
+  }
+  api.mockResolvedValueOnce({ authenticated: true, account: 'test', csrfToken: 'token' })
+    .mockResolvedValueOnce({ snapshot }).mockResolvedValueOnce({ snapshot })
+  await game.init()
+  const wrapper = mount(MethodLibrary, {
+    global: { stubs: { RouterLink: RouterLinkStub, Modal: { template: '<div><slot /></div>' } } },
+  })
+  async function press(text: string) {
+    await wrapper.findAll('button').find(b => b.text() === text)!.trigger('click')
+    await flushPromises()
+  }
+  const before = api.mock.calls.length
+  await press('我的斗技')
+  await press('攻击')
+  expect(wrapper.text()).toContain('猛虎拳')
+  expect(wrapper.text()).not.toContain('铁布衫')
+  await press('保存当前搭配')
+  await press('切换搭配')
+  expect(api.mock.calls.length).toBe(before)
+  api.mockResolvedValueOnce({ snapshot: { ...snapshot, stateVersion: '2' } })
+  await press('确认切换')
+  expect(api.mock.calls.at(-1)?.slice(0,2)).toEqual(['/arts/equip', { targetCode: '搭配|纳气诀|碎石掌|||' }])
+  route.query.target = '猛虎拳'
+  await flushPromises()
+  await press('学习斗技')
+  expect(wrapper.text()).toContain('魔兽皮 × 1')
+  wrapper.unmount()
+  localStorage.removeItem('fishminer.arts.default.loadout.1')
+})

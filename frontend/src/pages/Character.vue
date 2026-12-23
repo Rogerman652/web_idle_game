@@ -86,7 +86,7 @@ const effects: Record<string, string> = {
   <GamePanel title="所持与所学">
     <div class="split">
       <span>功法 · {{ s.equippedMethod }}</span
-      ><span>斗技 · {{ s.equippedSkill }}</span
+      ><span>斗技 · {{ s.equippedSkills ? Object.values(s.equippedSkills).join(" · ") : s.equippedSkill }}</span
       ><RouterLink to="/study">参悟 →</RouterLink>
     </div>
     <p>工具 · {{ s.tools.join('、') }}</p>

@@ -7,6 +7,7 @@ public final class GameState {
     public UUID characterId, playerId, worldId;
     public String name, configVersion;
     public String equippedMethod = "纳气诀";
+    public Map<String,String> equippedSkills = new TreeMap<>(Map.of("SKILL", "碎石掌"));
     public long wolfKills, supplyCenti;
     public long coins;
     public Commerce commerce = new Commerce();
@@ -77,12 +78,19 @@ public final class GameState {
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record HuntRound(long periodMs, long costCenti, long rewardPpm,
-                            Map<String,Long> drops, long extraHidePpm, String methodCode, String skillCode, boolean gearRoll) {
+                            Map<String,Long> drops, long extraHidePpm, String methodCode, String skillCode, boolean gearRoll,
+                            List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages) {
+        public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
+                         long extraHidePpm, String methodCode, String skillCode, boolean gearRoll) {
+            this(periodMs, costCenti, rewardPpm, drops, extraHidePpm, methodCode, skillCode, gearRoll, null, 0, null);
+        }
         public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
                          long extraHidePpm, String methodCode, String skillCode) {
             this(periodMs, costCenti, rewardPpm, drops, extraHidePpm, methodCode, skillCode, false);
         }
     }
+
+    public record PageDrop(int interval, long chancePpm) {}
 
     public record Event(long seq, long atMs, String type, String message, long amount) {}
 

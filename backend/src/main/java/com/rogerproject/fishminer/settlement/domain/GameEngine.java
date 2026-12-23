@@ -74,7 +74,7 @@ public final class GameEngine {
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
                 || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
                 || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])")
-                || next.matches("test-v1[3-7]") && state.configVersion.matches("test-v([1-9]|1[0-6])")
+                || next.matches("test-v(1[3-9]|20)") && state.configVersion.matches("test-v([1-9]|1[0-9])")
                 && Integer.parseInt(next.substring(6)) > Integer.parseInt(state.configVersion.substring(6));
     }
 

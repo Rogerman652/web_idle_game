@@ -49,6 +49,9 @@ const estimate = computed(() => forecast(props.snapshot, props.hunt, props.now, 
     <h3>{{ current ? '下一轮起' : '当前搭配' }} · {{ hunt.periodMs / 1000 }} 秒 / 只</h3>
     <p>{{ snapshot.equippedSkill }} Lv.{{ snapshot.arts[snapshot.equippedSkill].level }} 常驻 · 每只消耗
       {{ hunt.costCenti / 100 }} 点补给，获得 {{ rounded(hunt.rewardPpm / 1e6) }} 修为</p>
+    <p v-for="(drop,name) in hunt.pages" :key="name" class="accent">
+      {{ name }} · 累计每 {{ drop.interval }} 只必得一张，每只另有 {{ percent(drop.chancePpm) }} 掉落一张
+    </p>
     <div class="loot">
       <div class="row muted"><span>战利品</span><span>每只掉率</span><span>预计 / 时</span></div>
       <div v-for="drop in estimate.drops" :key="drop.name" class="row">

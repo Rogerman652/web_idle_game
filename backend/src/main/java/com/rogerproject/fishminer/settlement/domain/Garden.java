@@ -26,7 +26,7 @@ public final class Garden {
     public static void validate(JsonNode c) {
         var config = c.path("garden");
         var prices = config.path("prices");
-        boolean automated = "test-v17".equals(c.path("version").asText());
+        boolean automated = c.path("version").asText().matches("test-v(1[7-9]|20)");
         var names = automated ? Set.of(FIELD, ROOM, WELL, PUPPET) : BUILDINGS;
         if (!prices.isObject() || prices.size() != names.size()
                 || automated && prices.path(PUPPET).size() != 2

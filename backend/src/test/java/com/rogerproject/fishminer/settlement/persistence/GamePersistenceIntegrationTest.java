@@ -970,6 +970,33 @@ class GamePersistenceIntegrationTest {
     }
 
     @Test
+    void martialSlotsSurviveReloadAndRollback() {
+        UUID playerId = transactions.execute(tx -> {
+            UUID id = player();
+            var s = create(id, world);
+            assertTrue(engine.advance(s, config.releases().lastKey()));
+            s.stageIndex = 9;
+            for (var name : java.util.List.of("猛虎拳", "铁布衫", "轻身术", "凝神术"))
+                s.arts.put(name, new GameState.Progress());
+            engine.execute(s, "arts/equip", json.createObjectNode().put("targetCode", "搭配|纳气诀|猛虎拳|铁布衫|轻身术|凝神术"));
+            s.stateVersion++;
+            repository.save(s);
+            return id;
+        });
+        transactions.executeWithoutResult(tx -> {
+            var s = repository.find(playerId, true);
+            assertEquals(4, s.equippedSkills.size());
+            assertEquals("凝神术", s.equippedSkills.get("SECRET"));
+            engine.execute(s, "arts/equip", json.createObjectNode().put("targetCode", "搭配|纳气诀|碎石掌|||"));
+            s.stateVersion++;
+            repository.save(s);
+            assertEquals(1, repository.find(playerId, false).equippedSkills.size());
+            tx.setRollbackOnly();
+        });
+        transactions.executeWithoutResult(tx -> assertEquals("猛虎拳", repository.find(playerId, false).equippedSkills.get("SKILL")));
+    }
+
+    @Test
     void simultaneousReplayCreditsExactlyOneRoundAndRollbackDoesNotAdvance() throws Exception {
         UUID player = transactions.execute(tx -> {
             UUID id = player();

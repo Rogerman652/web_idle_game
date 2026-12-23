@@ -62,7 +62,7 @@ function summary(entry: BookEntry) {
 const activities = computed(() => game.saved?.availableActivities ?? [])
 const sources = computed(() => activities.value.filter(t => {
   const name = pick.value
-  if (t.type === 'HUNTING') return book.value?.drops[t.targetCode ?? '']?.includes(name)
+  if (book.value?.drops[t.targetCode ?? '']?.includes(name)) return true
   if (t.secret) return [t.secret.material, t.secret.reward, t.secret.gear].includes(name)
   return ['CRAFTING', 'GATHERING'].includes(t.type) && (outputOf(t) === name || t.rareItem === name)
 }))
@@ -131,11 +131,12 @@ const canBuy = computed(() => game.saved?.market?.goods.some(g => g.name === pic
         <RouterLink class="button" :to="link({ type: 'HUNTING', targetCode: pick })">查看狩猎 →</RouterLink>
       </template>
       <template v-else-if="selected.category === '秘境'">
+        <p v-if="book.drops[pick]">斗技残页 · {{ book.drops[pick].join("、") }}</p>
         <p v-if="stage">守卫 {{ stage.enemy }} · {{ stage.requirement }}</p>
         <RouterLink class="button" :to="link({ type: 'SECRET', targetCode: pick })">查看秘境 →</RouterLink>
       </template>
       <template v-else-if="selected.category === '功法斗技'">
-        <p v-if="method">{{ method.grade }} · {{ method.style }} · {{ method.passive }}</p>
+        <p v-if="method">{{ method.grade }} · {{ method.style }} · {{ method.passive }} {{ method.source }}</p>
         <RouterLink class="button" :to="link({ type: 'STUDY', targetCode: pick })">
           查看功法与斗技 →
         </RouterLink>

@@ -101,7 +101,7 @@ class GameFlowTest {
         now = CONFIG.releases().lastKey();
         String path = "estate/action";
         var first = action("activities/start", Map.of("type", "GATHERING", "targetCode", "凝血草"));
-        assertEquals(150, first.at("/snapshot/book/entries").size());
+        assertEquals(225, first.at("/snapshot/book/entries").size());
         assertEquals("0", first.at("/snapshot/market/coins").asText());
         assertEquals(1, first.at("/snapshot/garden/fieldCount").asInt());
         var trade = JSON.createObjectNode().put("action", "market.sell").put("target", "凝血草").put("quantity", "2");
@@ -263,14 +263,16 @@ class GameFlowTest {
     @Test void methodApiUsesSettledMaterialsAndReplaysOnce() throws Exception {
         now = CONFIG.releases().lastKey();
         var initial = sync().path("snapshot");
-        assertEquals(13, initial.path("methodCatalog").size());
+        assertEquals(71, initial.path("methodCatalog").size());
+        assertEquals("碎石掌", initial.at("/equippedSkills/SKILL").asText());
+        assertEquals("SKILL", initial.at("/methodCatalog/猛虎拳/slot").asText());
         assertEquals(2, initial.path("arts").size());
         assertEquals(50, initial.at("/attributes/qi").asInt());
         assertEquals(52, initial.at("/attributes/maxQi").asInt());
         var target = Map.of("targetCode", "铁壁诀");
         call("arts/learn", Map.of("targetCode","铁壁诀","playerId",player), UUID.randomUUID(), 400);
         call("arts/equip", target, UUID.randomUUID(), 422);
-        call("arts/learn", Map.of("targetCode","碎石掌"), UUID.randomUUID(), 404);
+        call("arts/learn", Map.of("targetCode","碎石掌"), UUID.randomUUID(), 422);
         var rejected = call("arts/learn", target, UUID.randomUUID(), 422);
         assertEquals("5", rejected.at("/data/missing/0/shortage").asText());
         state.stageIndex = 1;

@@ -67,6 +67,11 @@ public final class CollectionBook {
             entries.add(new Entry(zone.getKey(), "秘境", Long.toString(count)));
             if (count > 0) metrics.merge("已通秘境关数", 1L, Long::sum);
         }
+        for (var source : r.c.path("pageDrops").properties()) {
+            var items = new ArrayList<>(drops.getOrDefault(source.getKey(), List.of()));
+            source.getValue().fieldNames().forEachRemaining(items::add);
+            drops.put(source.getKey(), items);
+        }
         metrics.put("图鉴点亮数", entries.stream().filter(e -> !"0".equals(e.count())).count());
         var achievements = new ArrayList<Achievement>();
         for (var definition : r.c.at("/book/achievements").properties()) {

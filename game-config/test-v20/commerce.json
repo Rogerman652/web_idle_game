@@ -1,0 +1,265 @@
+{
+  "commerce": {
+    "special": {
+      "炼器精华": {
+        "tier": 1,
+        "section": "炼器阁"
+      },
+      "聚气散": {
+        "tier": 1,
+        "section": "丹药阁"
+      },
+      "筑基丹": {
+        "tier": 2,
+        "section": "丹药阁"
+      },
+      "凝元丹": {
+        "tier": 3,
+        "section": "丹药阁"
+      },
+      "融灵丹": {
+        "tier": 4,
+        "section": "丹药阁"
+      },
+      "赤炎精华": {
+        "tier": 3,
+        "section": "破境阁",
+        "zone": "赤焰地窟·外围"
+      },
+      "地火灵晶": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "赤焰地窟·核心"
+      },
+      "玄岩精华": {
+        "tier": 3,
+        "section": "破境阁",
+        "zone": "玄岩古境·外围"
+      },
+      "玄岩灵晶": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "玄岩古境·核心"
+      },
+      "青木精华": {
+        "tier": 3,
+        "section": "破境阁",
+        "zone": "青木灵谷·外围"
+      },
+      "青木灵晶": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "青木灵谷·核心"
+      },
+      "三元试炼印记": {
+        "tier": 4,
+        "section": "破境阁",
+        "zone": "三元试炼塔·三元守护者"
+      }
+    },
+    "routes": {
+      "乌坦城 → 青山镇": {
+        "minStageIndex": 0,
+        "principal": 100,
+        "periodMs": 1800000,
+        "profit": 150,
+        "reputation": 5
+      },
+      "青山镇 → 黑岩城": {
+        "minStageIndex": 3,
+        "principal": 500,
+        "periodMs": 3600000,
+        "profit": 600,
+        "reputation": 10
+      },
+      "黑岩城 → 加玛圣城": {
+        "minStageIndex": 6,
+        "principal": 2000,
+        "periodMs": 7200000,
+        "profit": 2400,
+        "reputation": 20
+      },
+      "加玛圣城 → 黑角域": {
+        "minStageIndex": 9,
+        "principal": 5000,
+        "periodMs": 14400000,
+        "profit": 7200,
+        "reputation": 40
+      },
+      "黑角域 → 迦南学院": {
+        "minStageIndex": 12,
+        "principal": 10000,
+        "periodMs": 28800000,
+        "profit": 19200,
+        "reputation": 80
+      }
+    },
+    "guild": {
+      "hours": 6,
+      "slots": 6,
+      "capacity": 3,
+      "thresholds": [
+        0,
+        60,
+        180,
+        400,
+        800,
+        1500,
+        2600,
+        4200,
+        6500,
+        10000
+      ],
+      "titles": [
+        "见习商人",
+        "行脚商人",
+        "正式商人",
+        "白银商人",
+        "黄金商人",
+        "紫晶商人",
+        "商会执事",
+        "商会长老",
+        "商盟巨擘",
+        "大陆首富"
+      ],
+      "clients": [
+        "乌坦城药铺",
+        "萧家护卫队",
+        "加列家族",
+        "佣兵工会",
+        "炼药师公会",
+        "云岚宗"
+      ],
+      "grades": [
+        {
+          "name": "普通",
+          "level": 1,
+          "percent": 180,
+          "reputation": 20
+        },
+        {
+          "name": "优良",
+          "level": 2,
+          "percent": 250,
+          "reputation": 30
+        },
+        {
+          "name": "稀有",
+          "level": 4,
+          "percent": 350,
+          "reputation": 80
+        },
+        {
+          "name": "史诗",
+          "level": 7,
+          "percent": 450,
+          "reputation": 150
+        },
+        {
+          "name": "传说",
+          "level": 9,
+          "percent": 600,
+          "reputation": 300
+        }
+      ],
+      "gatherCount": 100,
+      "craftCount": 20
+    },
+    "rankBonus": 1,
+    "capacityLevels": [
+      3,
+      8
+    ],
+    "ledgerLimit": 50,
+    "projects": {
+      "商队规模": {
+        "description": "利润 +%",
+        "values": [
+          0,
+          5,
+          10,
+          20,
+          35,
+          50
+        ],
+        "prices": [
+          1000,
+          5000,
+          20000,
+          80000,
+          300000
+        ]
+      },
+      "高级马车": {
+        "description": "耗时 −%",
+        "values": [
+          0,
+          5,
+          10,
+          15
+        ],
+        "prices": [
+          2000,
+          10000,
+          50000
+        ]
+      },
+      "商会仓库": {
+        "description": "订单保留位 +",
+        "values": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "prices": [
+          2000,
+          10000,
+          50000
+        ]
+      },
+      "商路情报": {
+        "description": "提高订单品质概率 +%",
+        "values": [
+          0,
+          10,
+          20,
+          30
+        ],
+        "prices": [
+          2000,
+          10000,
+          50000
+        ]
+      },
+      "商队掌柜": {
+        "description": "利润 +%",
+        "values": [
+          0,
+          3,
+          6,
+          10
+        ],
+        "prices": [
+          2000,
+          10000,
+          50000
+        ]
+      },
+      "贵宾身份": {
+        "description": "普通商品折扣 %",
+        "values": [
+          0,
+          2,
+          5,
+          10
+        ],
+        "prices": [
+          2000,
+          10000,
+          50000
+        ]
+      }
+    }
+  }
+}

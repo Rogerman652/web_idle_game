@@ -47,6 +47,7 @@ export interface Growth {
 }
 export type ActivityType = 'CULTIVATION' | 'GATHERING' | 'CRAFTING' | 'STUDY' | 'HUNTING' | 'SECRET' | 'TRADE'
 export interface Secret {
+  pages?: HuntRound['pages']
   area: string
   layer: string
   setName?: string
@@ -110,6 +111,9 @@ export interface Option extends Target, ProductionFields {
 export interface HuntRound {
   methodCode?: string
   skillCode?: string
+  extraSkills?: string[]
+  practicePpm?: number
+  pages?: Record<string, { interval: number; chancePpm: number }>
   periodMs: number
   costCenti: number
   rewardPpm: number
@@ -174,8 +178,12 @@ export interface Item {
   speedPpm: number
   successPpm: number
 }
-export type InsightStat = 'cultivation' | 'attack' | 'defense' | 'maxHp' | 'speedPpm' | 'coreBonusPpm'
+export type InsightStat = 'cultivation' | 'attack' | 'defense' | 'maxHp' | 'speedPpm' | 'coreBonusPpm' | 'practicePpm'
 export interface Method {
+  slot?: string
+  effects?: Record<string, number>
+  source?: string
+  kills?: number
   insight?: { stat: InsightStat; bonusPpm: number; active: boolean }
   inheritance?: { ratioPpm: number; totalXp: string; level: number; xp: string; requiredXp: string }
   hunt?: HuntRound | null
@@ -226,6 +234,8 @@ export interface Snapshot {
   talents: Record<string, number>
   equippedMethod: string
   equippedSkill: string
+  equippedSkills?: Record<string, string>
+  skillCaps?: Record<string, number>
   tools: string[]
   activity: Activity | null
   defaultActivity: Target | null

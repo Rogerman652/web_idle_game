@@ -12,9 +12,18 @@ public final class Progression {
                 : requiredXp(true, false, false, level);
     }
 
+    public static long artRequired(JsonNode config, JsonNode def, int level) {
+        var curve = config.path("artCurves").path(def.path("grade").asText());
+        return curve.isArray() && level < 10 ? curve.get(level - 1).asLong() : artRequired(config, level);
+    }
+
     static long totalArtXp(JsonNode config) {
+        return totalArtXp(config, config.path("arts").path("纳气诀"));
+    }
+
+    static long totalArtXp(JsonNode config, JsonNode def) {
         long total = 0;
-        for (int level = 1; level < 10; level++) total += artRequired(config, level);
+        for (int level = 1; level < 10; level++) total += artRequired(config, def, level);
         return total;
     }
 

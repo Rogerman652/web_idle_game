@@ -5,6 +5,8 @@ import com.rogerproject.fishminer.settlement.domain.CollectionBook;
 import com.rogerproject.fishminer.settlement.domain.Garden;
 import com.rogerproject.fishminer.settlement.domain.Market;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -20,7 +22,7 @@ final class GameConfigValidator {
 
     static void check(JsonNode root) {
         checkCharacter(root);
-        if (Set.of("test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17").contains(root.path("version").asText())) {
+        if (Set.of("test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20").contains(root.path("version").asText())) {
             Market.validate(root);
             Garden.validate(root);
             CollectionBook.validate(root);
@@ -249,7 +251,7 @@ final class GameConfigValidator {
     }
 
     private static boolean secretVersion(JsonNode root) {
-        return Set.of("test-v10", "test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17").contains(root.path("version").asText());
+        return Set.of("test-v10", "test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20").contains(root.path("version").asText());
     }
 
     private static boolean difficulty(JsonNode root) {
@@ -368,6 +370,7 @@ final class GameConfigValidator {
         var styles = new HashSet<String>();
         for (var entry : arts.properties()) {
             var def = entry.getValue();
+            if (def.has("slot") && root.has("artCurves")) continue;
             if (entry.getKey().equals("碎石掌")) {
                 require(!def.has("insight"), "斗技不能提供感悟");
                 continue;
@@ -380,7 +383,7 @@ final class GameConfigValidator {
                 var pre = object(arts, def.path("prerequisite").asText());
                 String style = def.path("style").asText();
                 if (style.equals(pre.path("style").asText())) {
-                    require(styles.add(style) && def.path("requiredLevel").asInt() == 3, "传承前置");
+                    require((styles.add(style) || root.has("artCurves")) && def.path("requiredLevel").asInt() == 3, "传承前置");
                 } else require(entry.getKey().equals("聚元诀") && "纳气诀".equals(def.path("prerequisite").asText()),
                         "跨流派前置");
             }
@@ -388,8 +391,55 @@ final class GameConfigValidator {
         require(styles.equals(Set.of("烈焰","磐石","长生","疾风","雷霆","归元")), "同流派传承");
     }
 
+    private static void checkSlots(JsonNode root, JsonNode arts, int count) {
+        var slots = new HashMap<String,Integer>();
+        for (String grade : List.of("玄阶低级", "玄阶中级", "玄阶高级")) {
+            var curve = root.path("artCurves").path(grade);
+            require(curve.isArray() && curve.size() == 9, grade);
+            for (var xp : curve) require(xp.isInt() && xp.asInt() > 0, grade);
+        }
+        var gates = Map.of("SKILL", 0, "DEFENSE", 3, "MOVE", 6, "SECRET", 9);
+        for (var e : arts.properties()) {
+            var def = e.getValue();
+            if (!def.has("slot")) continue;
+            String slot = def.path("slot").asText();
+            require(gates.containsKey(slot), "斗技槽位");
+            slots.merge(slot, 1, Integer::sum);
+            range(def, "stage", gates.get(slot), 14);
+            if (slot.equals("SKILL")) positive(def, "multiplierPpm", "perLevelPpm");
+            require(def.path("inputs").isObject() && def.path("effects").isObject(), "斗技参数");
+            for (var item : def.path("inputs").properties()) {
+                require(root.path("items").has(item.getKey()), "斗技材料");
+                positive(def.path("inputs"), item.getKey());
+            }
+            for (var effect : def.path("effects").properties()) {
+                require(Set.of("attack","defense","maxHp","speedPpm","savingPpm","efficiencyPpm","reduction",
+                        "practicePpm","coreBonusPpm","gearBonusPpm","rewardPpm").contains(effect.getKey()), "斗技效果");
+                range(def.path("effects"), effect.getKey(), -400000, ONE);
+            }
+        }
+        require(slots.equals(count == 37 ? Map.of("SKILL",16,"DEFENSE",8)
+                : Map.of("SKILL",16,"DEFENSE",8,"MOVE",8,"SECRET",8)), "斗技数量");
+        if ("test-v20".equals(root.path("version").asText())) {
+            for (var zone : object(root, "pageDrops").properties()) {
+                require(root.path("monsters").has(zone.getKey()) || root.path("secrets").has(zone.getKey()), "残页来源");
+                for (var page : zone.getValue().properties()) {
+                    require(root.path("items").has(page.getKey()), "残页");
+                    positive(page.getValue(), "interval");
+                    probabilities(page.getValue(), "chancePpm");
+                }
+            }
+        }
+    }
+
     private static void checkMethods(JsonNode root, JsonNode arts) {
-        require(arts.size() == 14, "功法及斗技数量");
+        int expected = switch (root.path("version").asText()) {
+            case "test-v18" -> 37;
+            case "test-v19", "test-v20" -> 71;
+            default -> 14;
+        };
+        if (expected > 14) checkSlots(root, arts, expected);
+        require(arts.size() == expected, "功法及斗技数量");
         if (plateau(root)) {
             var curve = root.path("artXp");
             require(curve.isArray() && curve.size() == 9, "功法门槛");
@@ -403,7 +453,7 @@ final class GameConfigValidator {
         var skill = arts.path("碎石掌");
         for (var entry : arts.properties()) {
             String name = entry.getKey();
-            if (name.equals("碎石掌")) continue;
+            if (name.equals("碎石掌") || expected > 14 && entry.getValue().has("slot")) continue;
             var def = entry.getValue();
             for (String key : List.of("grade", "element", "style", "description")) {
                 require(!def.path(key).asText().isBlank(), name + key);
@@ -437,7 +487,8 @@ final class GameConfigValidator {
                     else {
                         require(Set.of("speedPpm","savingPpm","efficiencyPpm","extraHidePpm",
                                 "coreBonusPpm","gearBonusPpm","rewardPpm").contains(key), name + "狩猎被动");
-                        probabilities(passive, key);
+                        if (expected > 14 && Set.of("coreBonusPpm", "efficiencyPpm").contains(key)) range(passive, key, 0, 2 * ONE);
+                        else probabilities(passive, key);
                     }
                     continue;
                 }
@@ -501,7 +552,7 @@ final class GameConfigValidator {
         }
         require(sum == ONE, "品质概率之和");
         var items = object(root, "items");
-        boolean six = Set.of("test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17").contains(root.path("version").asText());
+        boolean six = Set.of("test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20").contains(root.path("version").asText());
         var slots = six ? Set.of("武器", "护甲", "头盔", "战靴", "戒指", "项链") : Set.of("武器", "护甲", "饰品");
         if (six) {
             var rating = object(root, "combatRating");

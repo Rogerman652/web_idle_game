@@ -118,13 +118,13 @@ public class GameController {
     }
 
     @PostMapping("/arts/learn")
-    @Operation(summary = "扣料学习功法", description = "仅传 targetCode，返回更新后的角色快照")
+    @Operation(summary = "学习功法或斗技", description = "仅传 targetCode，返回更新后的角色快照")
     public ResponseEntity<ApiResponse> learn(@RequestBody JsonNode body, @RequestHeader(value=KEY, required=false) String key) {
         return methodCommand("arts/learn", body, key);
     }
 
     @PostMapping("/arts/equip")
-    @Operation(summary = "更换主修功法", description = "仅传已学功法 targetCode，返回更新后的角色快照")
+    @Operation(summary = "更换主修、斗技或整套搭配", description = "传已学名称或搭配|主修|攻击|防御|身法|秘法作为 targetCode，返回更新后的角色快照")
     public ResponseEntity<ApiResponse> equipMethod(@RequestBody JsonNode body, @RequestHeader(value=KEY, required=false) String key) {
         return methodCommand("arts/equip", body, key);
     }

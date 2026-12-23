@@ -1,0 +1,70 @@
+{
+  "combat": {
+    "hpThresholdPct": 40,
+    "qiThresholdPct": 0,
+    "stopOnMissing": true,
+    "cooldownMs": 5000
+  },
+  "monsters": {
+    "灰狼": {
+      "map": "魔兽山脉",
+      "hp": 30,
+      "qi": 0,
+      "attack": 12,
+      "defense": 2,
+      "attackIntervalMs": 3000,
+      "critChancePpm": 0,
+      "dodgePpm": 0,
+      "cultivation": 2,
+      "respawnMs": 2000,
+      "drops": {
+        "魔兽皮": 1000000,
+        "一阶魔核": 100000,
+        "铁甲": 50000,
+        "狼牙坠": 10000
+      },
+      "periodMs": 20000,
+      "minPeriodMs": 5000,
+      "referenceAttack": 12,
+      "referenceHp": 100,
+      "minSupply": 1,
+      "minStageIndex": 0
+    },
+    "通灵猿": {
+      "map": "魔兽山脉",
+      "minStageIndex": 6,
+      "attack": 23,
+      "cultivation": 120,
+      "periodMs": 36000,
+      "minPeriodMs": 12000,
+      "referenceAttack": 33,
+      "referenceHp": 100,
+      "minSupply": 1,
+      "drops": {
+        "魔兽皮": 150000,
+        "一阶魔核": 30000,
+        "聚灵草": 120000,
+        "凝血草": 150000,
+        "悟道果": 60000
+      }
+    },
+    "噬铁兽": {
+      "map": "魔兽山脉",
+      "minStageIndex": 6,
+      "attack": 34,
+      "cultivation": 200,
+      "periodMs": 45000,
+      "minPeriodMs": 15000,
+      "referenceAttack": 33,
+      "referenceHp": 100,
+      "minSupply": 1,
+      "drops": {
+        "一阶魔核": 30000,
+        "铁甲": 80000,
+        "狼牙坠": 20000,
+        "铁矿石": 420000,
+        "铁锭": 220000
+      }
+    }
+  }
+}

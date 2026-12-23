@@ -26,11 +26,13 @@ class GardenAutomationTest {
     }
 
     @Test void oldPlotsAreManualUntilEnabled() {
-        var old = engine.newGame(START - 1);
+        long release = CONFIG.releases().entrySet().stream()
+                .filter(e -> e.getValue().path("version").asText().equals("test-v17")).findFirst().orElseThrow().getKey();
+        var old = engine.newGame(release - 1);
         old.coins = 204;
         assertThrows(GameRejection.class, () -> act(old, "upgrade", "灵植傀儡:1"));
         act(old, "plant", "1:凝血草");
-        assertTrue(engine.advance(old, START + ROUND * 10));
+        assertTrue(engine.advance(old, release + ROUND * 10));
         assertTrue(old.gardenAuto.isEmpty());
         assertThrows(GameRejection.class, () -> act(old, "auto", "1:harvest"));
         act(old, "upgrade", "灵植傀儡:1");

@@ -17,6 +17,7 @@ final class Rules {
     final Draw draw;
 
     final String methodName;
+    final Map<String,String> slots;
     private final JsonNode method;
     private Map<String,Long> insightTotals;
     private Map<String,Integer> trainableLevels;
@@ -54,6 +55,11 @@ final class Rules {
     }
 
     Rules(GameState s, JsonNode config, Draw draw, String methodName) {
+        this(s, config, draw, methodName, s.equippedSkills);
+    }
+
+    Rules(GameState s, JsonNode config, Draw draw, String methodName, Map<String,String> slots) {
+        this.slots = slots;
         this.methodName = methodName;
         this.method = config.path("arts").path(methodName);
         this.s = s;
@@ -134,18 +140,34 @@ final class Rules {
         return method.path("bonusPpm").asLong() + (level - 1) * method.path("perLevelPpm").asLong();
     }
 
-    long passive(String key) { return method.path("passive").path(key).asLong(); }
+    long effect(String key) {
+        if (!c.has("artCurves")) return 0;
+        long total = 0;
+        for (var name : slots.values()) {
+            long value = c.path("arts").path(name).path("effects").path(key).asLong();
+            if (value > 0) value = value * (10 + s.arts.get(name).level) / 20;
+            total += value;
+        }
+        return total;
+    }
+
+    long passive(String key) {
+        long value = method.path("passive").path(key).asLong() + effect(key);
+        return key.equals("savingPpm") ? Math.min(900000, value) : value;
+    }
 
     // 同一版本的一个结算批次可包含大量狩猎轮次，在功法圆满时失效。
     Map<String,Long> insights() {
         if (!c.has("inheritance")) return Map.of();
         if (insightTotals != null) return insightTotals;
         var totals = new TreeMap<String,Long>();
+        var skills = new TreeMap<String,Long>();
         s.arts.forEach((name, progress) -> {
             if (progress.level != 10) return;
             var effect = c.path("arts").path(name).path("insight");
-            if (effect.isObject()) totals.merge(effect.path("stat").asText(), effect.path("bonusPpm").asLong(), Long::sum);
+            if (effect.isObject()) (c.path("arts").path(name).has("slot") ? skills : totals).merge(effect.path("stat").asText(), effect.path("bonusPpm").asLong(), Long::sum);
         });
+        skills.forEach((key, value) -> totals.merge(key, Math.min(value, c.path("skillCaps").path(key).asLong()), Long::sum));
         insightTotals = Map.copyOf(totals);
         return insightTotals;
     }
@@ -163,9 +185,10 @@ final class Rules {
     }
 
     Map<String,Long> skill() {
-        var skill = c.path("arts").path("碎石掌");
+        var code = slots.get("SKILL");
+        var skill = c.path("arts").path(code);
         long multiplier = skill.path("multiplierPpm").asLong()
-                + (s.arts.get("碎石掌").level - 1) * skill.path("perLevelPpm").asLong();
+                + (s.arts.get(code).level - 1) * skill.path("perLevelPpm").asLong();
         return Map.of("effectPpm", multiplier + bonus("skill", methodLevel()),
                 "cost", skill.path("cost").asLong() - passive("costReduction"),
                 "cooldownMs", skill.path("cooldownMs").asLong() - passive("cooldownReductionMs"));
@@ -198,7 +221,7 @@ final class Rules {
             var item = item(entry.getKey());
             if (key.equals(item.path("temperStat").asText())) n += item.path("value").asLong() * entry.getValue();
         }
-        long ratio = PPM + bonus(key, methodLevel()) + insight(key);
+        long ratio = PPM + bonus(key, methodLevel()) + insight(key) + effect(key);
         if (gear != null) {
             n += gear.fixed(key);
             ratio += gear.bonus(key);
@@ -453,9 +476,9 @@ final class Rules {
         return c.has("artXp") && s.studyBoostMs.num().signum() > 0;
     }
 
-    Fraction artExperience(Progress p, Fraction xp) {
+    Fraction artExperience(JsonNode def, Progress p, Fraction xp) {
         if (p.level >= 10) return Fraction.ZERO;
-        var overflow = advanceLevel(p, xp, level -> Progression.artRequired(c, level));
+        var overflow = advanceLevel(p, xp, level -> Progression.artRequired(c, def, level));
         if (p.level == 10) insightTotals = null;
         return xp.sub(overflow);
     }
@@ -475,7 +498,7 @@ final class Rules {
                     .mul(60_000).div(basePerMinute());
             case "STUDY" -> {
                 var p = s.arts.get(a.targetCode);
-                delay = new Fraction(Progression.artRequired(c, p.level)).sub(p.xp).div(studyRate());
+                delay = new Fraction(Progression.artRequired(c, c.path("arts").path(a.targetCode), p.level)).sub(p.xp).div(studyRate());
                 if (boosted() && delay.compareTo(s.studyBoostMs) > 0) delay = s.studyBoostMs;
             }
             default -> delay = Fraction.ONE.sub(a.progress).mul(new Production(this, a).period());
@@ -533,7 +556,7 @@ final class Rules {
                 // 尾毫秒可能同时跨过果效耗尽和圆满，只扣实际参悟的分数时间。
                 var rate = studyRate();
                 var span = boosted() && remaining.compareTo(s.studyBoostMs) > 0 ? s.studyBoostMs : remaining;
-                var earned = artExperience(p, span.mul(rate));
+                var earned = artExperience(c.path("arts").path(a.targetCode), p, span.mul(rate));
                 var used = earned.div(rate);
                 if (boosted()) s.studyBoostMs = s.studyBoostMs.sub(used);
                 gain(a.targetCode + "经验", earned);

@@ -24,6 +24,9 @@ const amount = (item: string) => Number(owned(props.snapshot.inventory, item))
       <p v-if="zone.lockReason" class="danger">{{ zone.lockReason }}</p>
       <RouterLink to="/inventory">查看装备 →</RouterLink>
     </section>
+    <p v-for="(drop,name) in zone.pages" :key="name" class="accent">
+      {{ name }} · 每轮必得一张，{{ percent(drop.chancePpm) }} 额外一张 · 持有 {{ amount(name) }}
+    </p>
     <section v-if="zone.gearChancePpm">
       <h3>{{ zone.setName }} · {{ zone.gear || '随机部位' }}</h3>
       <p>每轮 {{ percent(zone.gearChancePpm) }} 掉落 1 件 · 品质随机，可重复获取</p>

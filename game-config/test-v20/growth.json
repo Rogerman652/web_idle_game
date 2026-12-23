@@ -1,0 +1,83 @@
+{
+  "growth": {
+    "steps": [
+      {
+        "atPct": 0,
+        "meridianPpm": 0,
+        "tier": 0
+      },
+      {
+        "atPct": 20,
+        "meridianPpm": 30000,
+        "tier": 0
+      },
+      {
+        "atPct": 40,
+        "meridianPpm": 100000,
+        "tier": 0
+      },
+      {
+        "atPct": 55,
+        "meridianPpm": 220000,
+        "tier": 0
+      },
+      {
+        "atPct": 70,
+        "meridianPpm": 400000,
+        "tier": 1
+      },
+      {
+        "atPct": 80,
+        "meridianPpm": 400000,
+        "tier": 2
+      },
+      {
+        "atPct": 90,
+        "meridianPpm": 400000,
+        "tier": 3
+      }
+    ],
+    "methods": [
+      {
+        "level": 3,
+        "bonusPpm": 50000
+      },
+      {
+        "level": 5,
+        "bonusPpm": 100000
+      },
+      {
+        "level": 7,
+        "bonusPpm": 150000
+      },
+      {
+        "level": 10,
+        "bonusPpm": 200000
+      }
+    ],
+    "powerCap": 2000,
+    "toxicityPerPill": 15,
+    "toxicityLimit": 80,
+    "detoxPerMinute": 1,
+    "refinePerMinute": 25,
+    "powerBonusPpm": 200000,
+    "toxicity": [
+      {
+        "above": 20,
+        "factorPpm": 900000
+      },
+      {
+        "above": 40,
+        "factorPpm": 750000
+      },
+      {
+        "above": 60,
+        "factorPpm": 500000
+      },
+      {
+        "above": 80,
+        "factorPpm": 250000
+      }
+    ]
+  }
+}

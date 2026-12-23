@@ -49,7 +49,7 @@ export function status(s: Snapshot, item: Option) {
   return item.type === 'CRAFTING' ? '可制作' : '已解锁'
 }
 export function sourceOf(s: Snapshot, code: string) {
-  return s.availableActivities.find(t => t.targetCode === code || t.rareItem === code)
+  return s.availableActivities.find(t => t.targetCode === code || t.rareItem === code || s.book?.drops[t.targetCode ?? ""]?.includes(code))
     ?? s.availableActivities.find(t => t.secret?.material === code || t.secret?.reward === code || t.secret?.gear === code)
     ?? s.availableActivities.find(t => t.type === 'HUNTING' &&
       (code === '悟道果' ? t.targetCode === '通灵猿' : t.targetCode === '灰狼' && code in s.monster.drops))

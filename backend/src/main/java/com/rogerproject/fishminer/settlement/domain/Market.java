@@ -30,9 +30,9 @@ public final class Market {
                 throw new IllegalStateException("商店收购配置无效 " + entry.getKey());
         }
         boolean expanded = expanded(c);
-        boolean commerce = c.path("version").asText().matches("test-v1[4-7]");
+        boolean commerce = c.path("version").asText().matches("test-v(1[4-9]|20)");
         if (commerce) Commerce.validate(c);
-        if (expanded && (sell.size() != 59 || buy.size() != (commerce ? 71 : 59)))
+        if (expanded && (sell.size() != (c.has("pageDrops") ? 77 : 59) || buy.size() != (c.has("pageDrops") ? 76 : commerce ? 71 : 59)))
             throw new IllegalStateException("坊市供应清单不完整");
         for (var entry : buy.properties()) {
             String code = entry.getKey();
@@ -103,8 +103,10 @@ public final class Market {
 
     static View view(Rules r) {
         var market = r.c.path("market");
-        var goods = market.path(expanded(r.c) ? "buy" : "sell").properties().stream().map(entry -> {
-            String name = entry.getKey();
+        var codes = new java.util.LinkedHashSet<String>();
+        market.path(expanded(r.c) ? "buy" : "sell").fieldNames().forEachRemaining(codes::add);
+        market.path("sell").fieldNames().forEachRemaining(codes::add);
+        var goods = codes.stream().map(name -> {
             Integer tier = expanded(r.c) ? tier(r.c, name) : null;
             String reason = lock(r, name);
             return new Good(name, market.path("sell").path(name).asInt(), price(r, name),

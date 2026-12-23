@@ -44,7 +44,15 @@ final class Hunting {
         long cents = cost.compareTo(Fraction.ZERO) <= 0 ? 0 : cost.mul(100)
                 .mul(PPM - r.passive("savingPpm")).div(utilization).mul(PPM).div(Math.min(rate, PPM)).ceil();
         cents = Math.max(cents, 100 * enemy.path("minSupply").asLong());
-        if (secret) return new HuntRound(duration, cents, 0, Map.of(), 0, null, null, zone.has("gearChancePpm"));
+        Map<String,GameState.PageDrop> pages = null;
+        var table = r.c.path("pageDrops").path(name);
+        if (table.isObject()) {
+            pages = new TreeMap<>();
+            for (var e : table.properties()) pages.put(e.getKey(), new GameState.PageDrop(
+                    e.getValue().path("interval").asInt(), e.getValue().path("chancePpm").asLong()));
+        }
+        if (secret) return new HuntRound(duration, cents, 0, Map.of(), 0, null, null,
+                zone.has("gearChancePpm"), null, 0, pages);
         var drops = new LinkedHashMap<String,Long>();
         for (var e : enemy.path("drops").properties()) {
             String item = e.getKey();
@@ -57,7 +65,10 @@ final class Hunting {
         return new HuntRound(duration, cents,
                 enemy.path("cultivation").asLong() * (PPM + r.passive("rewardPpm")),
                 drops, r.passive("extraHidePpm"), r.c.has("artXp") ? r.methodName : null,
-                r.c.has("artXp") ? "碎石掌" : null);
+                r.c.has("artXp") ? r.slots.get("SKILL") : null, false,
+                r.c.has("artCurves") ? r.slots.entrySet().stream().filter(e -> !e.getKey().equals("SKILL"))
+                        .map(Map.Entry::getValue).toList() : null,
+                r.effect("practicePpm") + r.insight("practicePpm"), pages);
     }
 
     long pills(HuntRound round) {
@@ -80,7 +91,7 @@ final class Hunting {
             for (String name : s.arts.keySet()) {
                 if (!r.c.path("arts").path(name).has("grade")) continue;
                 comparisons.put(name, name.equals(r.methodName) ? next
-                        : new Hunting(new Rules(s, r.c, r.draw, name)).plan(t.targetCode));
+                        : new Hunting(new Methods(r).preview(name)).plan(t.targetCode));
             }
             result.put("methodHunts", comparisons);
         }
@@ -123,6 +134,7 @@ final class Hunting {
                 data.put("efficiencyPpm", gear.efficiency(zone));
             }
         }
+        if (round.pages() != null) data.put("pages", round.pages());
         data.put("periodMs", round.periodMs());
         data.put("costCenti", round.costCenti());
         data.put("chancePpm", zone.path("chancePpm").asInt());
@@ -194,6 +206,11 @@ final class Hunting {
         a.roundNo++;
         if (r.c.has("book")) s.kills.merge(a.targetCode, 1L, Math::addExact);
         a.eventNo++;
+        if (round.pages() != null) round.pages().forEach((item, drop) -> {
+            int amount = s.kills.get(a.targetCode) % drop.interval() == 0 ? 1 : 0;
+            if (hit("page:" + item, drop.chancePpm())) amount++;
+            if (amount > 0) r.give(item, amount, 0, true);
+        });
         if ("SECRET".equals(a.type)) {
             // 共用开轮与补给，不触发狩猎奖励、击杀解锁或实战经验。
             explore(a.targetCode);
@@ -215,6 +232,8 @@ final class Hunting {
         if (round.methodCode() != null) {
             practice(round.methodCode(), round.periodMs(), "methodXpPerMinutePpm");
             practice(round.skillCode(), round.periodMs(), "skillXpPerMinutePpm");
+            if (round.extraSkills() != null) for (String code : round.extraSkills())
+                practice(code, round.periodMs(), "skillXpPerMinutePpm");
             r.clamp();
         }
         a.huntRound = plan(a.targetCode);
@@ -222,7 +241,8 @@ final class Hunting {
 
     private void practice(String name, long periodMs, String rate) {
         var xp = new Fraction(periodMs, 60_000L * PPM).mul(r.c.path(rate).asLong());
-        r.gain("实战经验-" + name, r.artExperience(s.arts.get(name), xp));
+        r.gain("实战经验-" + name, r.artExperience(r.c.path("arts").path(name), s.arts.get(name),
+                xp.mul(PPM + s.activity.huntRound.practicePpm()).div(PPM)));
     }
 
     private boolean hit(String key, long probability) {

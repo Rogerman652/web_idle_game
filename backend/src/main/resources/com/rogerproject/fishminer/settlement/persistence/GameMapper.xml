@@ -9,9 +9,9 @@
     </sql>
     <sql id="breakthroughTarget">
         CASE WHEN c.stage_id::int BETWEEN 0 AND 2 THEN '斗者'
-             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17') THEN '斗师'
-             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17') THEN '大斗师'
-             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17') THEN '斗灵' END
+             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20') THEN '斗师'
+             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20') THEN '大斗师'
+             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20') THEN '斗灵' END
     </sql>
     <sql id="attempt">
         jsonb_build_object('attemptId',attempt_id,'targetRealm',target_id,'fingerprint',fingerprint,'pillCode',pill_id,
@@ -28,6 +28,8 @@
             'format', a.payload->'format',
             'characterId',c.character_id, 'playerId',c.player_id, 'worldId',c.world_id,
             'name',c.name, 'wolfKills',c.wolf_kills,
+            'equippedSkills',COALESCE((SELECT jsonb_object_agg(slot,art_id) FROM character_art
+                WHERE <include refid="sameCharacter"/> AND slot &lt;&gt; 'METHOD'),'{"SKILL":"碎石掌"}'::jsonb),
             'equippedMethod',(SELECT art_id FROM character_art WHERE <include refid="sameCharacter"/> AND slot='METHOD'),
             'stageIndex',c.stage_id::int, 'configVersion',c.config_version,
             'stateVersion',c.state_version, 'createdAtMs',(extract(epoch FROM c.created_at)*1000)::bigint,
@@ -170,7 +172,7 @@
     <sql id="updateXp">level=excluded.level,xp_num=excluded.xp_num,xp_den=excluded.xp_den</sql>
     <update id="clearPreviousMethod">
         UPDATE character_art SET slot=NULL
-        WHERE <include refid="owned"/> AND slot='METHOD' AND art_id &lt;&gt; #{s.equippedMethod}
+        WHERE <include refid="owned"/> AND slot IS NOT NULL
     </update>
     <insert id="saveProgress">
         WITH skills AS (
@@ -192,7 +194,9 @@
             ON CONFLICT DO NOTHING
         )
         INSERT INTO character_art (world_id,character_id,art_id,slot,level,xp_num,xp_den)
-        SELECT <include refid="owner"/>, key,CASE key WHEN #{s.equippedMethod} THEN 'METHOD' WHEN '碎石掌' THEN 'SKILL' END,
+        SELECT <include refid="owner"/>, key,CASE key WHEN #{s.equippedMethod} THEN 'METHOD' WHEN #{s.equippedSkills.SKILL} THEN 'SKILL'
+               WHEN #{s.equippedSkills.DEFENSE} THEN 'DEFENSE' WHEN #{s.equippedSkills.MOVE} THEN 'MOVE'
+               WHEN #{s.equippedSkills.SECRET} THEN 'SECRET' END,
                <include refid="xp"/> FROM jsonb_each(#{arts}::jsonb)
         ON CONFLICT (world_id,character_id,art_id) DO UPDATE SET slot=excluded.slot,<include refid="updateXp"/>
         WHERE (character_art.slot,character_art.level,character_art.xp_num,character_art.xp_den)

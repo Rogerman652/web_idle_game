@@ -23,12 +23,50 @@ const detail = computed(() => typeof route.query.target === 'string' ? route.que
 const tab = ref(tabs[0])
 const element = ref('全部')
 const status = ref('全部')
-const elements = computed(() => ['全部', ...new Set(Object.values(catalog.value).map(m => m.element))])
-const count = computed(() => Object.values(catalog.value).filter(m => m.learned).length)
+const slots = computed(() => Object.keys(slotNames).filter(key => Object.values(catalog.value).some(m => m.slot === key)))
+const slotNames: Record<string,string> = { SKILL: '攻击', DEFENSE: '防御', MOVE: '身法', SECRET: '秘法' }
+const gates: Record<string,string> = { SKILL: '建角', DEFENSE: '斗者', MOVE: '斗师', SECRET: '大斗师' }
+const slotFilter = ref('全部')
+function equipped(name: string) {
+  return name === s.value.equippedMethod || Object.values(s.value.equippedSkills ?? {}).includes(name)
+}
+const preset = ref(0)
+const applying = ref('')
+const presets = ref<string[]>([])
+const presetKey = computed(() => 'fishminer.arts.' + s.value.worldCode + '.' + s.value.characterId)
+watch([presetKey, () => !!s.value.skillCaps], ([key]) => {
+  applying.value = ''
+  if (!s.value.skillCaps) return
+  try {
+    presets.value = [1,2,3].map(i => localStorage.getItem(key + '.' + i) ?? '')
+  } catch {
+    presets.value = []
+    game.notice = '无法读取本机搭配，请检查浏览器存储权限'
+  }
+}, { immediate: true })
+function savePreset() {
+  const codes = [s.value.equippedMethod, ...Object.keys(slotNames).map(k => s.value.equippedSkills?.[k] ?? '')].join('|')
+  try {
+    localStorage.setItem(presetKey.value + '.' + (preset.value + 1), codes)
+  } catch {
+    game.notice = '无法保存本机搭配，请检查浏览器存储空间和权限'
+    return
+  }
+  presets.value[preset.value] = codes
+  game.notice = '已保存当前搭配到本机'
+}
+async function equipPreset() {
+  if (await game.act('/arts/equip', { targetCode: '搭配|' + applying.value })) game.notice = '已切换搭配'
+  applying.value = ''
+}
+const elements = computed(() => ['全部', ...new Set(Object.values(catalog.value).filter(m => !m.slot).map(m => m.element))])
+const count = computed(() => Object.values(catalog.value).filter(m => !m.slot && m.learned).length)
 const skill = computed(() => s.value.arts[s.value.equippedSkill])
 const choice = ref<{ name: string; action: 'learn' | 'equip' }>()
 const selected = computed(() => choice.value && catalog.value[choice.value.name])
 const statNames: Record<string, string> = {
+  practicePpm: '实战经验', savingPpm: '补给减耗', efficiencyPpm: '补给利用率', gearBonusPpm: '装备相对掉率',
+  rewardPpm: '战斗修为', reduction: '固定减耗',
   cultivation: '修炼效率', coreBonusPpm: '魔核相对掉率',
   speedPpm: '狩猎速度', attack: '攻击', defense: '防御', maxQi: '斗气上限', maxHp: '生命上限',
   critChancePpm: '暴击率', dodgePpm: '闪避率', skill: '斗技倍率',
@@ -42,9 +80,11 @@ function inheritanceText(method: Method) {
     + '（' + progress.totalXp + ' 经验） · 学会后 Lv.' + progress.level + '，' + progress.xp + ' / ' + progress.requiredXp
 }
 const visible = computed(() => {
-  const list = Object.entries(catalog.value)
+  let list = Object.entries(catalog.value)
   if (detail.value) return list.filter(([name]) => name === detail.value)
-  if (tab.value === '功法阁') {
+  const combat = tab.value === '我的斗技'
+  list = list.filter(([,m]) => combat ? m.slot && (slotFilter.value === '全部' || m.slot === slotFilter.value) : !m.slot)
+  if (tab.value === '功法阁' || combat) {
     return list.filter(([, m]) => status.value === '全部' ||
       (status.value === '已学习' && m.learned) || (status.value === '可解锁' && m.available) ||
       (status.value === '未解锁' && !m.learned && !m.available))
@@ -55,10 +95,14 @@ const visible = computed(() => {
 })
 watch(() => route.query.target, (code) => {
   choice.value = undefined
-  if (code === s.value.equippedSkill) tab.value = '我的斗技'
+  if (catalog.value[String(code)]?.slot || code === s.value.equippedSkill) tab.value = '我的斗技'
   else if (code && (!catalog.value[String(code)]?.learned || tab.value === '我的斗技')) tab.value = '功法阁'
 }, { immediate: true })
 
+function effectText(key: string, value: number, level: number) {
+  const n = value > 0 ? Math.floor(value * (10 + level) / 20) : value
+  return (n > 0 ? '+' : '') + (key === 'reduction' ? String(n) : percent(n))
+}
 function bonusText(key: string, value: number) {
   return ['critChancePpm', 'dodgePpm', 'skill'].includes(key)
     ? value / 10000 + ' 个百分点' : percent(value)
@@ -126,10 +170,11 @@ async function confirm() {
   const result = await game.act('/arts/' + action, { targetCode: name })
   choice.value = undefined
   if (!result) return
-  game.notice = action === 'learn' ? '已学会' + name + '，可自行装备' : '已主修' + name
+  game.notice = action === 'learn' ? '已学会' + name + '，可自行装备' : (catalog.value[name].slot ? '已装备' : '已主修') + name
   if (action === 'learn') {
-    tab.value = '我的功法'
-    element.value = catalog.value[name].element
+    tab.value = catalog.value[name].slot ? '我的斗技' : '我的功法'
+    status.value = '全部'
+    element.value = catalog.value[name].slot ? '全部' : catalog.value[name].element
   }
 }
 </script>
@@ -144,18 +189,36 @@ async function confirm() {
     </div>
     <div class="split method-summary">
       <strong>主修 · {{ s.equippedMethod }} Lv.{{ s.arts[s.equippedMethod].level }}</strong>
-      <span>已学功法 {{ count }} / {{ Object.keys(catalog).length }}</span>
+      <span>已学功法 {{ count }} / {{ Object.values(catalog).filter(m => !m.slot).length }}</span>
     </div>
+    <section v-if="!detail && slots.length" class="loadout" aria-label="当前斗技">
+      <button v-for="key in slots" :key="key" :aria-pressed="tab === '我的斗技' && slotFilter === key"
+        @click="tab = '我的斗技'; slotFilter = key; status = '全部'">
+        <small>{{ slotNames[key] }} · {{ gates[key] }}开放</small>
+        <strong>{{ s.equippedSkills?.[key] || '选择斗技' }}</strong>
+        <span v-if="s.equippedSkills?.[key]">Lv.{{ s.arts[s.equippedSkills[key]].level }}</span>
+      </button>
+    </section>
+    <div v-if="s.skillCaps && !detail" class="chips presets">
+      <select v-model="preset" aria-label="本机搭配"><option v-for="i in 3" :key="i" :value="i-1">搭配 {{ i }}</option></select>
+      <button @click="savePreset">{{ presets[preset] ? '覆盖本机搭配' : '保存当前搭配' }}</button>
+      <button :disabled="!presets[preset] || game.locked" @click="applying = presets[preset]">切换搭配</button>
+    </div>
+    <Modal v-if="applying" title="切换搭配" @close="applying = ''">
+      <p>{{ applying.split('|').map(code => code || '空槽').join(' · ') }}</p>
+      <p>切换不恢复生命和斗气，试炼失格会放弃当前轮。</p>
+      <GameButton primary :disabled="game.locked" @click="equipPreset">确认切换</GameButton>
+    </Modal>
     <p v-if="s.studyBoostMs != null">
       参悟 {{ s.studyXpPerMinute }} 经验 / 分钟 · 悟道果剩余 {{ duration(Number(s.studyBoostMs)) }}，仅参悟时消耗。
-      <span v-if="s.activity?.huntRound?.methodCode">本轮实战经验归 {{ s.activity.huntRound.methodCode }}、{{ s.activity.huntRound.skillCode }}。</span>
+      <span v-if="s.activity?.huntRound?.methodCode">本轮实战经验归 {{ s.activity.huntRound.methodCode }}、{{ [s.activity.huntRound.skillCode, ...(s.activity.huntRound.extraSkills ?? [])].join("、") }}。</span>
     </p>
     <p v-if="detail && (detail === s.equippedSkill || catalog[detail]?.learned)">
       参悟占用挂机位置，只提升所选目标熟练度。
       <template v-if="s.activity && !studying(detail)">切换后放弃未完成轮次，已入账收益保留。</template>
       自然结束后 · {{ s.defaultActivity ? label(s.defaultActivity) : '空闲' }}。
     </p>
-    <div v-if="!detail && tab === '我的斗技'" class="choices">
+    <div v-if="!slots.length && !detail && tab === '我的斗技'" class="choices">
       <RouterLink class="choice" :to="link({ type: 'STUDY', targetCode: s.equippedSkill })">
         <h3>{{ s.equippedSkill }} · 黄阶低级</h3>
         <p>{{ s.hunt ? '常驻狩猎倍率' : '攻击倍率' }} {{ percent(skill.effectPpm) }}</p>
@@ -163,7 +226,7 @@ async function confirm() {
         <div class="split choice-foot"><b>{{ studying(s.equippedSkill) ? '参悟中' : skill.requiredXp === '0' ? '已满级' : '已学习' }}</b>查看详情 →</div>
       </RouterLink>
     </div>
-    <article v-else-if="detail === s.equippedSkill" class="manual">
+    <article v-else-if="!slots.length && detail === s.equippedSkill" class="manual">
       <h3>{{ s.equippedSkill }} · 黄阶低级</h3>
       <p v-if="skill.requiredXp === '0'">熟练度 Lv.{{ skill.level }} · 已满级</p>
       <ProgressBar v-else :title="'熟练度 Lv.' + skill.level" :value="skill.xp" :max="skill.requiredXp" />
@@ -186,7 +249,11 @@ async function confirm() {
       </section>
       <p v-if="s.attributes.growth">主修达到 Lv.3、5、7、10 时，平台期额外加成上限依次提升至 5%、10%、15%、20%。</p>
       <template v-if="!detail">
-        <div v-if="tab === '功法阁'" class="chips filters">
+        <div v-if="tab === '我的斗技'" class="chips filters">
+          <button v-for="key in ['全部', ...slots]" :key="key" :aria-pressed="slotFilter === key"
+            @click="slotFilter = key">{{ slotNames[key] || '全部斗技' }}</button>
+        </div>
+        <div v-if="tab !== '我的功法'" class="chips filters">
           <button v-for="key in ['全部', '可解锁', '已学习', '未解锁']" :key="key"
             :aria-pressed="status === key" @click="status = key">{{ key }}</button>
         </div>
@@ -204,26 +271,30 @@ async function confirm() {
               :value="s.arts[name].xp" :max="s.arts[name].requiredXp" />
             <small v-if="m.insight?.active" class="accent">感悟已生效</small>
             <div class="split choice-foot">
-              <b>{{ studying(name) ? '参悟中' : name === s.equippedMethod ? '主修' : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}</b>
+              <b>{{ studying(name) ? '参悟中' : equipped(name) ? (m.slot ? '已装备' : '主修') : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}</b>
               查看详情 →
             </div>
           </RouterLink>
         </div>
       </template>
-      <p v-if="!visible.length">暂无符合条件的功法。</p>
+      <p v-if="!visible.length">暂无符合条件的功法或斗技。</p>
       <div v-else-if="detail" class="manuals">
-        <article v-for="[name, m] in visible" :key="name" class="manual" :class="{ equipped: name === s.equippedMethod }">
+        <article v-for="[name, m] in visible" :key="name" class="manual" :class="{ equipped: equipped(name) }">
           <div class="split">
             <h3><span class="seal">{{ m.element }}</span>{{ name }}</h3>
             <b :class="{ accent: m.learned || m.available }">
-              {{ s.equippedMethod === name ? '主修' : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}
+              {{ equipped(name) ? (m.slot ? '已装备' : '主修') : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}
             </b>
           </div>
-          <small>{{ m.grade }} · {{ m.style === '基础' ? '基础功法' : m.style + '流' }}</small>
+          <small>{{ m.grade }} · {{ m.slot ? m.style + '斗技' : m.style === '基础' ? '基础功法' : m.style + '流' }}</small>
           <p v-if="m.learned && s.arts[name].requiredXp === '0'">熟练度 Lv.{{ s.arts[name].level }} · 已满级</p>
           <ProgressBar v-else-if="m.learned" :title="'熟练度 Lv.' + s.arts[name].level"
             :value="s.arts[name].xp" :max="s.arts[name].requiredXp" />
-          <p><template v-if="m.insight">{{ m.learned ? '主修时' : 'Lv.1 主修时' }} · </template>修炼效率 +{{ percent(m.effectPpm) }}
+          <p v-if="m.slot === 'SKILL'">攻击倍率 {{ percent(m.effectPpm) }} <span v-if="m.nextEffectPpm !== m.effectPpm">→ {{ percent(m.nextEffectPpm) }}</span></p>
+          <p v-for="(v,k) in m.effects" :key="k">{{ statNames[k] }} {{ effectText(k,v,s.arts[name]?.level ?? 1) }}
+            <small v-if="v > 0 && (s.arts[name]?.level ?? 1) < 10"> → {{ effectText(k,v,(s.arts[name]?.level ?? 1)+1) }}</small>
+          </p>
+          <p v-if="!m.slot"><template v-if="m.insight">{{ m.learned ? '主修时' : 'Lv.1 主修时' }} · </template>修炼效率 +{{ percent(m.effectPpm) }}
             <small v-if="m.learned && m.nextEffectPpm !== m.effectPpm"> → 下级 +{{ percent(m.nextEffectPpm) }}</small>
           </p>
           <p v-for="(value, key) in m.bonuses" :key="key">
@@ -232,7 +303,7 @@ async function confirm() {
           </p>
           <p class="passive">{{ m.passive }}</p>
           <p v-if="m.insight" :class="{ accent: m.insight.active }">
-            {{ m.insight.active ? '感悟已生效' : '圆满感悟' }} · {{ statNames[m.insight.stat] }} +{{ percent(m.insight.bonusPpm) }}
+            {{ m.insight.active ? '感悟已生效' : '圆满感悟' }} · {{ statNames[m.insight.stat] }} +{{ percent(m.insight.bonusPpm) }}<small v-if="m.slot && s.skillCaps"> · 斗技上限 {{ percent(s.skillCaps[m.insight.stat]) }}</small>
           </p>
           <template v-if="!m.learned">
             <p v-if="m.inheritance" class="inheritance">{{ inheritanceText(m) }}</p>
@@ -240,7 +311,9 @@ async function confirm() {
             <p v-if="m.prerequisite" :class="m.ownedLevel >= m.requiredLevel ? 'accent' : 'danger'">
               {{ m.prerequisite }} Lv.{{ m.ownedLevel }} / {{ m.requiredLevel }}
             </p>
-            <RouterLink v-if="m.requiredKills" :to="link({ type: 'HUNTING', targetCode: s.monster.name })">
+            <p v-if="m.source">获取 · {{ m.source }}</p>
+            <p v-if="m.kills != null">累计击败魔兽 {{ m.kills }} / {{ m.requiredKills }}</p>
+            <RouterLink v-else-if="m.requiredKills" :to="link({ type: 'HUNTING', targetCode: s.monster.name })">
               累计击败灰狼 {{ s.wolfKills }} / {{ m.requiredKills }} ↗
             </RouterLink>
             <div v-for="item in m.materials" :key="item.itemCode" class="split">
@@ -253,10 +326,10 @@ async function confirm() {
               </span>
             </div>
             <GameButton :primary="m.available" :disabled="game.locked || !m.available"
-              @click="choice = { name, action: 'learn' }">{{ m.available ? '学习功法' : '条件不足' }}</GameButton>
+              @click="choice = { name, action: 'learn' }">{{ m.available ? (m.slot ? '学习斗技' : '学习功法') : '条件不足' }}</GameButton>
           </template>
           <div v-else :class="studying(name) ? 'chips' : 'work-actions'">
-            <GameButton v-if="name !== s.equippedMethod" :disabled="game.locked"
+            <GameButton v-if="!equipped(name)" :disabled="game.locked"
               @click="choice = { name, action: 'equip' }">装备</GameButton>
             <GameButton v-if="!studying(name)" primary :disabled="game.locked || studying(name) || s.arts[name].requiredXp === '0'"
               @click="study(name)">{{ studyLabel(name, s.arts[name]) }}</GameButton>
@@ -271,7 +344,7 @@ async function confirm() {
         <GameButton danger :disabled="game.locked" @click="game.act('/activities/stop', { activityId: s.activity.activityId })">停止参悟</GameButton>
       </div>
     </template>
-    <Modal v-if="choice && selected" :title="(choice.action === 'learn' ? '学习' : '主修') + choice.name"
+    <Modal v-if="choice && selected" :title="(choice.action === 'learn' ? '学习' : selected.slot ? '装备' : '主修') + choice.name"
       @close="choice = undefined">
       <p v-if="s.studyBoostMs != null">参悟 {{ s.studyXpPerMinute }} 经验 / 分钟 · 果效 {{ duration(Number(s.studyBoostMs)) }}</p>
       <template v-if="choice.action === 'learn'">
@@ -279,11 +352,11 @@ async function confirm() {
           <p class="inheritance">{{ inheritanceText(selected) }}</p>
           <p>仅首次学习时按前置功法等级结算，之后补练不会追加经验。</p>
         </template>
-        <p>学习后保留当前主修，将消耗以下材料。</p>
+        <p>学习后保留当前搭配。{{ selected.materials.length ? "将消耗以下材料。" : "无需消耗材料。" }}</p>
         <p v-for="item in selected.materials" :key="item.itemCode">{{ item.itemCode }} × {{ item.required }}</p>
       </template>
       <template v-else>
-        <p>{{ s.equippedMethod }} → {{ choice.name }}</p>
+        <p>{{ selected.slot ? s.equippedSkills?.[selected.slot] || "空槽" : s.equippedMethod }} → {{ choice.name }}</p>
         <template v-if="huntTarget">
           <p>Lv.{{ s.arts[choice.name].level }} · {{ s.arts[choice.name].requiredXp === '0' ? '已圆满' : s.arts[choice.name].xp + ' / ' + s.arts[choice.name].requiredXp }}</p>
           <label>狩猎对比
@@ -299,10 +372,10 @@ async function confirm() {
         <div v-for="row in comparison" :key="row.key" class="split">
           <span>{{ row.key }}</span><b>{{ row.before }} → {{ row.after }}</b>
         </div>
-        <p v-if="s.activity?.huntRound" class="accent">本轮参数已固定，下一轮使用新主修。<template v-if="!huntTarget || huntTarget === s.activity.targetCode">续航已计入当前轮。</template></p>
-        <p>原被动 · {{ catalog[s.equippedMethod].passive }}</p>
-        <p>新被动 · {{ selected.passive }}</p>
-        <p>换功不恢复生命或斗气，超出新上限的部分会扣除。</p>
+        <p v-if="s.activity?.huntRound" class="accent">本轮参数已固定，下一轮使用新搭配。<template v-if="!huntTarget || huntTarget === s.activity.targetCode">续航已计入当前轮。</template></p>
+        <p>原效果 · {{ catalog[selected.slot ? s.equippedSkills?.[selected.slot] ?? "" : s.equippedMethod]?.passive || "无" }}</p>
+        <p>新效果 · {{ selected.passive }}</p>
+        <p>换装不恢复生命或斗气，超出新上限的部分会扣除。试炼失格将放弃未完成轮。</p>
       </template>
       <GameButton primary class="wide" :busy="game.busy"
         :disabled="game.locked || (choice.action === 'learn' && !selected.available)" @click="confirm">
@@ -313,6 +386,11 @@ async function confirm() {
 </template>
 
 <style scoped>
+.loadout { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)); gap:10px; margin-block:14px }
+.loadout button { display:grid; text-align:left; gap:4px; border:1px solid var(--border); padding:12px; background:#fffcf488; border-radius:6px }
+.loadout button[aria-pressed=true] { border-color:var(--accent); background:#deede6 }
+.loadout strong { color:var(--accent); font: bold 18px var(--serif) }
+.presets button,.presets select { padding:6px 10px }
 .library-tabs button { padding: 8px 2px; font-size: clamp(15px, 2vw, 19px); }
 .method-summary { margin: 16px 0 8px; color: var(--accent); }
 .insights { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-block: 12px; padding-block: 10px; border-block: 1px solid var(--border); }

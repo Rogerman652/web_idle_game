@@ -32,7 +32,7 @@ final class GameView {
             "hunt", engine.hunt(state), "supplyCenti", state.supplyCenti,
             "pillCenti", config.at("/items/回血丹/value").asLong() * 100,
             "methodCatalog", engine.methodCatalog(state), "wolfKills", Long.toString(state.wolfKills),
-            "equippedMethod", state.equippedMethod, "equippedSkill", "碎石掌",
+            "equippedMethod", state.equippedMethod, "equippedSkill", state.equippedSkills.get("SKILL"),
             "tools", state.inventory.stream().filter(i -> i.slot != null && "工具".equals(category(i)))
                 .map(i -> i.itemCode).toList(),
             "activity", activity(), "defaultActivity", state.defaultActivity, "availableActivities", options(),
@@ -45,6 +45,8 @@ final class GameView {
                 "stopOnMissing", state.stopOnMissing, "skillReadyAtMs", deadline(state.skillReadyAtMs),
                 "medicineReadyAtMs", deadline(state.potionReadyAtMs)));
         result.putAll(engine.estate(state));
+        if (config.has("artCurves")) result.put("equippedSkills", state.equippedSkills);
+        if (config.has("skillCaps")) result.put("skillCaps", config.path("skillCaps"));
         if (testClockEnabled) {
             int speed = state.testClock == null ? 1 : state.testClock.speed();
             result.put("testSpeedPpm", speed * CharacterClock.PPM_SCALE);
@@ -136,7 +138,7 @@ final class GameView {
         var result = new LinkedHashMap<String,Object>();
         source.forEach((name, p) -> {
             boolean gather = mastery ? config.path("gathering").has(name) : name.equals("采药") || name.equals("挖矿");
-            long required = art ? Progression.artRequired(config, p.level)
+            long required = art ? Progression.artRequired(config, config.path("arts").path(name), p.level)
                     : Progression.requiredXp(false, gather, mastery, p.level);
             var row = fields("level", p.level, "xp", p.xp.decimal(), "requiredXp", Long.toString(required));
             if (art) {
@@ -148,7 +150,7 @@ final class GameView {
                 row.put("nextEffectPpm", required == 0 ? current : current + step);
                 row.put("cost", def.path("cost").asInt());
                 row.put("cooldownMs", def.path("cooldownMs").asLong());
-                if (name.equals("碎石掌")) {
+                if (name.equals(state.equippedSkills.get("SKILL"))) {
                     var skill = engine.skill(state);
                     row.putAll(skill);
                     row.put("nextEffectPpm", skill.get("effectPpm") + (required == 0 ? 0 : step));
