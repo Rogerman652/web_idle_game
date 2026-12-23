@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import SecretComparison from '../components/SecretComparison.vue'
+import EquipmentChange from '../components/EquipmentChange.vue'
 import { ref, computed, watch } from 'vue'
 import { isBreakthroughPill, isPowerPill, isSupplyPill } from '../activities'
 import { useGame } from '../store'
-import { duration, equipmentChanges } from '../format'
-import type { Inventory, EquipmentPreview, Item } from '../types'
+import { duration } from '../format'
+import type { Inventory, Item } from '../types'
 import Modal from '../components/Modal.vue'
 import ItemSlot from '../components/ItemSlot.vue'
 import ItemTooltip from '../components/ItemTooltip.vue'
@@ -21,12 +21,7 @@ const result = ref<Inventory>(),
   quantity = ref('1')
 const item = computed(() => game.saved?.inventory.find((i) => i.stackId === pick.value))
 const supplyPill = computed(() => isSupplyPill(item.value?.itemCode ?? ''))
-const verbs = { EQUIP: '穿戴', UNEQUIP: '卸下' }
-type Action = keyof typeof verbs
-const preview = ref<EquipmentPreview>(),
-  action = ref<Action>('EQUIP')
-let token = 0,
-  check = 0
+let token = 0
 async function refresh() {
   const id = ++token
   const data = await game.query<Inventory>('/inventory', {
@@ -41,33 +36,18 @@ watch([category, query, page, () => game.saved?.stateVersion], refresh, { immedi
 function open(i?: Item) {
   pick.value = i?.stackId
   quantity.value = '1'
-  preview.value = undefined
-  check++
   game.error = ''
 }
-async function inspect(kind: Action) {
-  if (!item.value) return
-  preview.value = undefined
-  action.value = kind
-  const id = ++check
-  game.error = ''
-  const data = await game.query<EquipmentPreview>('/equipment/preview', {
-    stackId: item.value.stackId,
-    action: kind,
-    quantity: '1',
-  })
-  if (id === check) preview.value = data
-}
-async function commit(use = false) {
-  if (!item.value) return
-  const stackId = item.value.stackId
-  const url = use ? '/inventory/use' : '/equipment/' + action.value.toLowerCase()
-  const body = use ? { stackId, quantity: quantity.value } : { stackId, slot: preview.value!.slot }
-  if (await game.act(url, body)) {
+async function useItem() {
+  if (item.value && await game.act('/inventory/use', { stackId: item.value.stackId, quantity: quantity.value })) {
     open()
-    game.notice = (use ? '使用' : verbs[action.value]) + '成功。'
+    game.notice = '使用成功。'
     await refresh()
-  } else preview.value = undefined
+  }
+}
+function changed() {
+  open()
+  refresh()
 }
 function search() {
   query.value = name.value.trim()
@@ -79,7 +59,7 @@ function filterItems(value: string) {
 }
 </script>
 <template>
-  <GamePanel title="背包与装备">
+  <GamePanel title="背包">
     <div v-if="game.saved?.attributes.combatPower" class="pace">
       <strong>综合战力 {{ game.saved.attributes.combatPower }}</strong>
       <span>装备贡献 +{{ game.saved.attributes.gearPower }}</span>
@@ -121,31 +101,23 @@ function filterItems(value: string) {
     <label v-if="!item.slot && (game.saved?.tempering?.[item.itemCode] || supplyPill || isPowerPill(item.itemCode) || ['凝神丹', '悟道果'].includes(item.itemCode))"
       >数量<input inputmode="numeric" pattern="[1-9][0-9]*" v-model="quantity"
     /></label>
-    <p v-if="game.error" role="alert">{{ game.error }}</p>
+    <p v-if="!item.equipSlot && game.error" role="alert">{{ game.error }}</p>
     <GameButton
       v-if="item.category === '消耗品' && !isBreakthroughPill(item.itemCode)"
       :disabled="game.locked || !/^[1-9][0-9]*$/.test(quantity)"
-      @click="commit(true)"
+      @click="useItem()"
       >{{ supplyPill ? '转为狩猎补给' : '使用' }}</GameButton
     >
-    <template v-if="item.equipSlot">
+    <EquipmentChange v-if="item.equipSlot" v-slot="{ inspect }" @changed="changed">
       <div class="chips">
         <RouterLink v-if="game.saved?.slotEnhancements && item.category === '装备'"
           :to="{ name: 'forge', query: { tab: 'promote', stackId: item.stackId } }">前往炼器阁</RouterLink>
-        <GameButton v-if="!item.slot" :disabled="game.locked" @click="inspect('EQUIP')">预览穿戴</GameButton>
-        <GameButton v-else-if="item.category === '装备'" :disabled="game.locked" @click="inspect('UNEQUIP')"
+        <GameButton v-if="!item.slot" :disabled="game.locked" @click="inspect(item)">预览穿戴</GameButton>
+        <GameButton v-else-if="item.category === '装备'" :disabled="game.locked" @click="inspect(item)"
           >预览卸下</GameButton
         >
       </div>
-      <template v-if="preview">
-        <h3>{{ preview.slot }} · {{ verbs[action] }}</h3>
-        <p>{{ equipmentChanges(preview) || '战斗属性不变' }}</p>
-        <SecretComparison :preview="preview" />
-        <GameButton :disabled="game.locked" @click="commit()"
-          >确认{{ verbs[action] }}</GameButton
-        >
-      </template>
-    </template>
+    </EquipmentChange>
   </Modal>
 </template>
 

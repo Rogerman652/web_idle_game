@@ -74,7 +74,7 @@ async function confirm() {
             <span v-if="piece"><InkIcon :code="piece.itemCode" />{{ piece.quality }}{{ piece.name }}</span>
             <span v-else>未穿戴</span>
           </button>
-          <RouterLink to="/inventory">前往背包穿戴 →</RouterLink>
+          <RouterLink to="/equipment">前往装备页穿戴 →</RouterLink>
         </template>
         <template v-else>
           <template v-for="(pieces, title) in { 已穿戴: worn, 背包装备: spare }" :key="title">

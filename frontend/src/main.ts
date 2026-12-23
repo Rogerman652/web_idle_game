@@ -19,6 +19,7 @@ const router = createRouter({
       .filter((p) => p.type && p.type !== 'TRADE')
       .map((p) => ({ path: '/' + p.id, name: p.id, component: Activity, props: { type: p.type } })),
     { path: '/inventory', name: 'inventory', component: Inventory },
+    { path: '/equipment', name: 'equipment', component: () => import('./pages/Equipment.vue') },
     { path: '/forge', name: 'forge', component: Forge },
     { path: '/book', name: 'book', component: () => import('./pages/CollectionBook.vue') },
     { path: '/commerce', name: 'commerce', component: () => import('./pages/Commerce.vue') },

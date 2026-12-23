@@ -22,7 +22,7 @@ const amount = (item: string) => Number(owned(props.snapshot.inventory, item))
       <p>下轮探索效率 {{ percent(zone.efficiencyPpm!) }} · 换装后下轮生效</p>
       <p v-if="zone.minimumPower">需穿齐{{ zone.setName }}六件且战力达到 {{ zone.minimumPower }}。卸下套装会中止试炼。</p>
       <p v-if="zone.lockReason" class="danger">{{ zone.lockReason }}</p>
-      <RouterLink to="/inventory">查看装备 →</RouterLink>
+      <RouterLink to="/equipment">查看装备 →</RouterLink>
     </section>
     <p v-for="(drop,name) in zone.pages" :key="name" class="accent">
       {{ name }} · 每轮必得一张，{{ percent(drop.chancePpm) }} 额外一张 · 持有 {{ amount(name) }}

@@ -25,7 +25,8 @@ const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰�
   <div class="work-block">
     <div class="split">
       <strong>背包持有 {{ owned(stock, code) }} 件</strong>
-      <RouterLink to="/inventory">背包与装备 →</RouterLink>
+      <RouterLink to="/inventory">查看背包 →</RouterLink>
+      <RouterLink v-if="item.slot" to="/equipment">查看装备 →</RouterLink>
     </div>
     <div v-if="alternatives.length" class="chips">
       同一成品 · {{ code }}

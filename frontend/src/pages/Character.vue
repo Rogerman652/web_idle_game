@@ -30,7 +30,7 @@ const effects: Record<string, string> = {
     <p>{{ s.realm }} · {{ s.stage }}</p>
     <p v-if="a.combatPower" class="pace"><strong>综合战力 {{ a.combatPower }}</strong>
       <span>装备贡献 +{{ a.gearPower }} · 战靴提速 {{ a.exploreSpeed }}%</span>
-      <RouterLink to="/inventory">查看装备 →</RouterLink>
+      <RouterLink to="/equipment">查看装备 →</RouterLink>
     </p>
     <RouterLink class="button primary" to="/cultivation">前往修炼 →</RouterLink>
   </GamePanel>
@@ -99,7 +99,10 @@ const effects: Record<string, string> = {
           .join('、') || '未穿戴'
       }}
     </p>
-    <RouterLink to="/inventory">管理背包与装备 →</RouterLink>
+    <div class="chips">
+      <RouterLink to="/inventory">查看背包 →</RouterLink>
+      <RouterLink to="/equipment">管理装备 →</RouterLink>
+    </div>
   </GamePanel>
   <GamePanel title="已解锁活动">
     <p>默认活动 · {{ s.defaultActivity ? label(s.defaultActivity) : '关闭' }}</p>
