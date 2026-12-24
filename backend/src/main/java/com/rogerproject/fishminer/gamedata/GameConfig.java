@@ -93,6 +93,12 @@ public final class GameConfig {
         return entry.getValue().data().deepCopy();
     }
 
+    public boolean isTool(String version, String itemCode) {
+        var release = versions.get(version);
+        if (release == null) throw unavailable();
+        return "工具".equals(release.data().path("items").path(itemCode).path("category").asText());
+    }
+
     public boolean hasEstate(String version) {
         var release = versions.get(version);
         if (release == null) throw unavailable();

@@ -91,6 +91,14 @@ interface ProductionFields {
   skillXpPpm?: number
 }
 export interface Option extends Target, ProductionFields {
+  toolUpgrade?: {
+    current: string
+    currentTier: number
+    maxTier: number
+    requiredLevel: number
+    speedPpm: number
+    successPpm: number
+  }
   secret?: Secret
   actualPeriodMs?: number
   successPpm?: number

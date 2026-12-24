@@ -29,8 +29,9 @@ const intros: Partial<Record<ActivityType, string>> = {
 }
 </script>
 <template>
-  <GamePanel :title="forge ? forge + '打造' : type === 'HUNTING' ? '魔兽山脉' : names[type]">
+  <GamePanel :title="forge === '工具' ? '工具升阶' : forge ? '装备打造' : type === 'HUNTING' ? '魔兽山脉' : names[type]">
     <p v-if="forge === '装备'">提高炼器等级可改善装备品质，解锁更高的强化等级。</p>
+    <p v-else-if="forge === '工具'">选择下一阶路线。升阶完成后自动生效，同阶只需完成一条路线。</p>
     <p v-else>{{ intros[type] }}</p>
     <div v-if="!forge && groups.length" class="chips filters">
       <button v-for="name in ['', ...groups]" :key="name" :aria-pressed="group === name"
@@ -50,7 +51,29 @@ const intros: Partial<Record<ActivityType, string>> = {
         <button v-for="name in ['全部', ...battleSlots(s.slotEnhancements)]" :key="name"
           :aria-pressed="category === name" @click="category = name">{{ name }}</button>
       </div>
-      <div class="choices">
+      <div v-if="forge === '工具'" class="choices">
+        <template v-for="t in section.cards" :key="t.targetCode!">
+          <div v-if="t.toolUpgrade && t.toolUpgrade.currentTier === t.toolUpgrade.maxTier &&
+            t.tier === t.toolUpgrade.maxTier && t.targetCode === t.itemCode" class="choice">
+            <div class="choice-title"><InkIcon :code="t.toolUpgrade.current" /><h3>{{ t.toolUpgrade.current }}</h3></div>
+            <strong class="accent">已满阶</strong>
+          </div>
+          <RouterLink v-else-if="t.toolUpgrade && t.tier === t.toolUpgrade.currentTier + 1"
+            :to="link(t)" class="choice" :class="{ running: same(t, s.activity), sealed: !t.unlocked }">
+            <div class="choice-title">
+              <InkIcon :code="outputOf(t)" />
+              <div><small>{{ t.slot }} · 当前 {{ t.toolUpgrade.current }}</small><h3>{{ t.targetCode }}</h3></div>
+            </div>
+            <p>{{ t.effect }}</p>
+            <small>炼器 Lv.{{ t.level }}<template v-if="t.slot !== '炼器'"> · {{ t.slot }} Lv.{{ t.toolUpgrade.requiredLevel }}</template></small>
+            <div class="split choice-foot">
+              <b class="accent">{{ same(t, s.activity) ? '升阶中' : t.unlocked ? '查看升阶' : '未解锁' }}</b>
+              <span>{{ seconds(t.actualPeriodMs ?? t.periodMs) }} →</span>
+            </div>
+          </RouterLink>
+        </template>
+      </div>
+      <div v-else class="choices">
         <RouterLink v-for="t in section.cards" :key="t.targetCode!" :to="link(t)" class="choice"
           :class="{ running: same(t, s.activity), sealed: !t.unlocked }">
           <div class="choice-title">

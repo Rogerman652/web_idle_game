@@ -38,12 +38,12 @@ async function setDefault() {
       </div>
       <ProgressBar
         v-if="current.periodMs > 0"
-        title="预计本轮剩余"
+        :title="currentOption?.toolUpgrade ? '预计升阶剩余' : '预计本轮剩余'"
         :caption="round >= current.periodMs ? '等待结算' : duration(current.periodMs - round)"
         :value="round"
         :max="current.periodMs"
       />
-      <p v-if="current.periodMs > 0">
+      <p v-if="current.periodMs > 0 && !currentOption?.toolUpgrade">
         已结算 {{ current.roundNo }} 轮 · {{ (current.periodMs / 1000).toFixed(2) }} 秒 / 轮
       </p>
       <template v-if="current.type === 'CULTIVATION'">

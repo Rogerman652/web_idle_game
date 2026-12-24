@@ -43,6 +43,7 @@ public final class GameState {
     public boolean stopOnMissing;
     public Attempt attempt;
     public Map<UUID,Attempt> attempts = new LinkedHashMap<>();
+    public transient List<Segment> toolHistory = List.of();
     public transient List<Segment> segments = new ArrayList<>();
 
     public static final class Stack {

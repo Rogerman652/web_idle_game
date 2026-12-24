@@ -338,6 +338,10 @@ final class Rules {
 
     String reason(Target t) {
         if (!valid(t)) return "目标已下架";
+        if ("CRAFTING".equals(t.type) && ToolUpgrade.isTool(this, recipe(t))) {
+            String why = ToolUpgrade.reason(this, recipe(t));
+            if (!why.isEmpty()) return why;
+        }
         if (!unlocked(t)) {
             return switch (t.type) {
                 case "TRADE" -> "境界不足，商路尚未开放";
@@ -574,6 +578,10 @@ final class Rules {
                 a.roundNo++;
                 if (remaining.equals(Fraction.ZERO)) segment(end, end);
                 production.complete();
+                if (production.upgrade) {
+                    s.settledAtMs = end;
+                    stop("升阶完成", true);
+                }
             }
             if (remaining.compareTo(Fraction.ZERO) > 0) {
                 s.settledAtMs = end;

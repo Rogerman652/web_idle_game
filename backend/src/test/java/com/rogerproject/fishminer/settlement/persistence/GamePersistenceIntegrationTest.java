@@ -70,6 +70,101 @@ class GamePersistenceIntegrationTest {
     }
 
     @Test
+    void concurrentUpgradeAfterRollbackChargesOnceInTheCorrectWorld() throws Exception {
+        long now = config.releases().lastKey();
+        UUID other = UUID.randomUUID();
+        UUID owner = transactions.execute(tx -> {
+            UUID id = player();
+            db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
+            create(id, other);
+            var state = create(id, world);
+            assertTrue(engine.advance(state, now));
+            state.skills.get("炼器").level = 10;
+            state.skills.get("炼丹").level = 10;
+            var stock = new GameState.Stack();
+            stock.itemCode = "铁锭";
+            stock.quantity = 50;
+            state.inventory.add(stock);
+            engine.execute(state, "activities/start", json.createObjectNode()
+                    .put("type", "CRAFTING").put("targetCode", "二阶丹炉"));
+            state.stateVersion++;
+            repository.save(state);
+            return id;
+        });
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertTrue(engine.advance(state, now + 120000));
+            state.stateVersion++;
+            repository.save(state);
+            tx.setRollbackOnly();
+        });
+        var barrier = new CyclicBarrier(2);
+        Callable<Long> settle = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return transactions.execute(tx -> {
+                var state = repository.find(owner, true);
+                assertTrue(engine.advance(state, now + 120000));
+                assertEquals("CULTIVATION", state.activity.type);
+                assertEquals(1L, state.discoveries.get("二阶丹炉"));
+                state.stateVersion++;
+                repository.save(state);
+                return state.inventory.stream().filter(i -> "铁锭".equals(i.itemCode))
+                        .findFirst().orElseThrow().quantity;
+            });
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(settle);
+            var b = pool.submit(settle);
+            assertEquals(45L, a.get(15, TimeUnit.SECONDS));
+            assertEquals(45L, b.get(15, TimeUnit.SECONDS));
+        }
+        assertEquals("丹炉", db.queryForObject(
+                "SELECT item_id FROM inventory_stack WHERE world_id=? AND slot='炼丹'", String.class, other));
+    }
+
+    @Test
+    void legacyToolRefundUsesActualDebitsOnceAndSurvivesReload() {
+        transactions.executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            var owner = player();
+            var s = create(owner, world);
+            long now = config.releases().lastKey();
+            assertTrue(engine.advance(s, now));
+            var stack = new GameState.Stack();
+            stack.itemCode = "二阶丹炉";
+            stack.quantity = 4;
+            s.inventory.add(stack);
+            var segment = new GameState.Segment();
+            segment.type = "CRAFTING";
+            segment.targetCode = stack.itemCode;
+            segment.configVersion = s.configVersion;
+            segment.activityId = UUID.randomUUID();
+            segment.day = "2026-12-24";
+            segment.startedAtMs = segment.fromMs = segment.toMs = now;
+            segment.stopReason = "主动停止";
+            segment.gains.put(stack.itemCode, new Fraction(4));
+            segment.gains.put("消耗-铁锭", new Fraction(-15));
+            segment.gains.put("节省轮次", Fraction.ONE);
+            segment.total.putAll(segment.gains);
+            s.segments.add(segment);
+            s.stateVersion++;
+            repository.save(s);
+            for (int sync = 0; sync < 2; sync++) {
+                var loaded = repository.find(owner, true);
+                assertTrue(engine.advance(loaded, now));
+                assertEquals(10, loaded.inventory.stream().filter(i -> "铁锭".equals(i.itemCode))
+                        .mapToLong(i -> i.quantity).sum());
+                assertEquals(1, loaded.inventory.stream().filter(i -> i.itemCode.endsWith("丹炉")).count());
+                assertEquals("二阶丹炉", loaded.inventory.stream().filter(i -> "炼丹".equals(i.slot))
+                        .findFirst().orElseThrow().itemCode);
+                assertFalse(loaded.discoveries.containsKey("铁锭"));
+                loaded.stateVersion++;
+                repository.save(loaded);
+            }
+        });
+    }
+
+    @Test
     void tradeAndAcceptedOrderSurviveReloadAndRollback() {
         transactions.executeWithoutResult(tx -> {
             tx.setRollbackOnly();

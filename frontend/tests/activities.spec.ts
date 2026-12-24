@@ -96,7 +96,9 @@ it('keeps browsing read-only for locked, invalid and material targets and retain
 it('keeps tools in their own forge tab and returns to that tab from the recipe', async () => {
   const { game, view, router, act } = await setup()
   const s = game.saved!
-  const tool = { ...s.availableActivities[0], targetCode: '二阶矿镐', category: '工具', slot: '挖矿' }
+  const tool = { ...s.availableActivities[0], targetCode: '二阶矿镐', category: '工具', slot: '挖矿',
+    itemCode: '二阶矿镐', tier: 2, toolUpgrade: { current: '矿镐', currentTier: 1, maxTier: 5,
+      requiredLevel: 10, speedPpm: 100000, successPpm: 0 } }
   game.saved = { ...s, availableActivities: [...s.availableActivities, tool] }
   await flushPromises()
   expect(view.findAll('.choice')).toHaveLength(1)
@@ -105,12 +107,27 @@ it('keeps tools in their own forge tab and returns to that tab from the recipe',
   await flushPromises()
   expect(view.findAll('.choice')).toHaveLength(1)
   expect(view.text()).toContain('二阶矿镐')
+  expect(view.text()).not.toContain('不计节省')
   await view.get('.choice').trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.query).toEqual({ tab: 'tools', target: '二阶矿镐' })
+  expect(view.text()).toContain('矿镐 → 二阶矿镐')
+  expect(view.text()).toContain('开始升阶')
+  expect(view.text()).not.toMatch(/每轮|可尝试|双倍|节省率|背包持有/)
+  game.saved = { ...game.saved!, activity: { ...s.activity!, targetCode: tool.targetCode } }
+  await flushPromises()
+  expect(view.text()).toContain('停止升阶')
+  expect(view.text()).not.toMatch(/已结算|已节省|每轮|解锁条件/)
+  expect(view.text()).toContain('预计剩余')
+  const maxed = { ...tool, toolUpgrade: { ...tool.toolUpgrade, current: '二阶矿镐', currentTier: 2, maxTier: 2 } }
+  game.saved = { ...s, availableActivities: [maxed] }
+  await flushPromises()
+  expect(view.text()).toContain('已满阶')
+  expect(view.find('.work-actions').exists()).toBe(false)
   await view.get('.back-link').trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.query).toEqual({ tab: 'tools' })
+  expect(view.get('.choice').text()).toContain('已满阶')
   expect(act).not.toHaveBeenCalled()
   view.unmount()
 })

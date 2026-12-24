@@ -155,7 +155,8 @@ final class Operations {
         JsonNode def = r.item(st.itemCode);
         String slot = def.path("slot").asText(null);
         String category = def.path("category").asText();
-        if (slot == null) throw rejected("不是装备或工具");
+        if ("工具".equals(category)) throw rejected("工具只能通过升阶提升");
+        if (slot == null) throw rejected("不是装备");
         if (action.equals("PROMOTE") || action.equals("ENHANCE")) {
             if (!"装备".equals(category) || !r.c.has("enhancements")) throw rejected("仅可培养战斗装备");
             if (args.has("quantity") && quantity(args) != 1) throw invalid();
@@ -168,8 +169,6 @@ final class Operations {
         Stack old = r.equipped(slot);
         if (equip) {
             if (st.slot != null) throw rejected("已穿戴此装备");
-            if (category.equals("工具") && s.skills.getOrDefault(slot, new Progress()).level < def.path("level").asInt())
-                throw rejected("技能等级不足");
             if (category.equals("装备") && s.stageIndex / 3 + 1 < def.path("tier").asInt())
                 throw rejected("境界不足");
         } else if (!dismantle && old != st) throw rejected("穿戴状态已变");

@@ -470,23 +470,85 @@ class GameEngineTest {
         assertEquals("战败",s.segments.get(0).stopReason);
     }
 
-    @Test void changingToolKeepsFractionAndUnequipStopsOnlyThatSkill() {
+    @Test void legacyToolsKeepProgressAndCannotBeChangedManually() {
         s.skills.get("采药").level = 10;
         ((ObjectNode)config.at("/items/二阶药锄")).put("speedPpm",500_000);
-        var tool = give("二阶药锄",1);
         start("GATHERING","凝血草");
         at(12_000);
         assertEquals(new Fraction(2,5),s.activity.progress);
-        command("equipment/equip","slot","采药","stackId",tool.stackId);
+        var tool = give("二阶药锄",1);
         at(20_000);
         at(24_000);
         assertEquals(1,rules.owned("凝血草"));
         at(44_000);
         assertEquals(2,rules.owned("凝血草"));
-        command("equipment/unequip","slot","采药","stackId",rules.equipped("采药").stackId);
-        assertEquals("CULTIVATION",s.activity.type);
-        assertEquals(1,rules.owned("二阶药锄"));
-        assertEquals(1,rules.owned("药锄"));
+        assertEquals(tool, rules.equipped("采药"));
+        assertThrows(GameRejection.class, () -> command("equipment/unequip","slot","采药","stackId",tool.stackId));
+        assertThrows(GameRejection.class, () -> command("equipment/equip","slot","采药","stackId",tool.stackId));
+        assertEquals(1, s.inventory.stream().filter(st -> st.itemCode.endsWith("药锄")).count());
+    }
+
+    @Test void toolUpgradeIsSinglePermanentAndIndependentOfSyncFrequency() {
+        config = (ObjectNode) GameConfig.forTests(Path.of("../game-config")).version("test-v21");
+        Fraction cultivation = null;
+        for (boolean split : new boolean[]{false, true}) {
+            reset((seed, n, key) -> 0);
+            s.skills.get("炼器").level = 10;
+            s.mastery.get("二阶丹炉").level = 100;
+            give("铁锭", 500);
+            assertThrows(GameRejection.class, () -> start("CRAFTING", "二阶丹炉"));
+            s.skills.get("炼丹").level = 10;
+            var preview = command("activities/preview","type","CRAFTING","targetCode","二阶丹炉");
+            assertNull(preview.get("maxRounds"));
+            assertEquals(0, preview.get("savingPpm"));
+            long duration = (long) preview.get("periodMs");
+            start("CRAFTING", "二阶丹炉");
+            if (split) {
+                at(duration - 1);
+                var activity = s.activity;
+                start("CRAFTING", "二阶丹炉");
+                assertSame(activity, s.activity);
+                assertEquals(500, rules.owned("铁锭"));
+                at(duration);
+                assertEquals("升阶完成", s.segments.getFirst().stopReason);
+                assertEquals("CULTIVATION", s.activity.type);
+            }
+            at(28_800_000);
+            assertEquals(495, rules.owned("铁锭"));
+            assertEquals("二阶丹炉", rules.equipped("炼丹").itemCode);
+            assertEquals(1L, s.discoveries.get("二阶丹炉"));
+            assertEquals(new Fraction(10), s.skills.get("炼器").xp);
+            assertThrows(GameRejection.class, () -> start("CRAFTING", "二阶丹炉"));
+            assertEquals("已达到该品阶", command("activities/preview","type","CRAFTING",
+                    "targetCode","二阶丹炉·精铸").get("reason"));
+            if (split) assertEquals(cultivation, s.cultivation);
+            cultivation = s.cultivation;
+        }
+    }
+
+    @Test void everyToolRequiresAdjacentTierAndOnlyChargesOnCompletion() {
+        config = (ObjectNode) GameConfig.forTests(Path.of("../game-config")).version("test-v21");
+        reset(NO_EXTRA);
+        s.skills.values().forEach(skill -> skill.level = 40);
+        for (String name : List.of("药锄", "矿镐", "丹炉", "加工台", "炼器炉")) {
+            assertEquals("请先提升至上一阶", command("activities/preview","type","CRAFTING",
+                    "targetCode","三阶" + name).get("reason"));
+            for (String rank : List.of("二阶", "三阶", "四阶", "五阶")) {
+                String code = rank + name;
+                var recipe = config.path("recipes").path(code);
+                assertThrows(GameRejection.class, () -> start("CRAFTING", code));
+                recipe.path("inputs").fields().forEachRemaining(e -> give(e.getKey(), e.getValue().asInt()));
+                long duration = (long)command("activities/preview","type","CRAFTING","targetCode",code).get("periodMs");
+                start("CRAFTING", code);
+                at(s.settledAtMs + duration - 1);
+                command("activities/stop","activityId",s.activity.activityId);
+                assertNull(s.activity);
+                start("CRAFTING", code);
+                at(s.settledAtMs + duration);
+                assertEquals(code, rules.equipped(rules.item(code).path("slot").asText()).itemCode);
+                assertEquals(new Fraction(5), s.mastery.get(code).xp);
+            }
+        }
     }
 
     @Test void maxQualityAndManualLearning() {

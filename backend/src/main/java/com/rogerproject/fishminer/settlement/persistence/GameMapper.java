@@ -11,6 +11,7 @@ import java.util.UUID;
 @Mapper
 public interface GameMapper {
     String lock(@Param("playerId") UUID playerId);
+    List<String> toolHistory(@Param("s") GameState state);
     String load(@Param("playerId") UUID playerId);
     int insertCharacter(@Param("s") GameState state);
     int updateCharacter(@Param("s") GameState state);

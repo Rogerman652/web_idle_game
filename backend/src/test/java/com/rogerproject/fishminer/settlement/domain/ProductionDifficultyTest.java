@@ -214,15 +214,29 @@ class ProductionDifficultyTest {
                     assertThrows(GameRejection.class, () -> timeline.execute(state, "activities/start", input), name);
                 }
                 skill.level = required;
+                long speed = 0;
+                boolean tool = ToolUpgrade.isTool(r, task);
+                if (tool) {
+                    var item = r.item(task.path("item").asText());
+                    String slot = item.path("slot").asText();
+                    state.skills.get(slot).level = item.path("level").asInt();
+                    var prior = config.path("items").properties().stream().filter(e ->
+                            slot.equals(e.getValue().path("slot").asText())
+                            && e.getValue().path("tier").asInt() == item.path("tier").asInt() - 1)
+                            .findFirst().orElseThrow();
+                    r.equipped(slot).itemCode = prior.getKey();
+                    if ("炼器".equals(slot)) speed = prior.getValue().path("speedPpm").asLong();
+                }
                 var preview = timeline.execute(state, "activities/preview", input);
                 assertEquals(task.path("item").asText(), preview.get("itemCode"), name);
-                assertEquals(task.path("periodMs").asLong(), preview.get("periodMs"), name);
+                long period = new Fraction(task.path("periodMs").asLong() * 1000000, 1000000 + speed).ceil();
+                assertEquals(period, preview.get("periodMs"), name);
                 assertEquals(0, preview.get("tierSpeedPpm"), name);
                 assertEquals(1000000, preview.get("skillXpPpm"), name);
                 timeline.execute(state, "activities/start", input);
-                assertTrue(timeline.advance(state, task.path("periodMs").asLong()), name);
-                // 战斗装备按品质拆堆，按成品编号检查全部未穿戴堆。
-                long produced = state.inventory.stream().filter(st -> st.slot == null
+                assertTrue(timeline.advance(state, period), name);
+                // 工具自动生效，普通成品只核对背包。
+                long produced = state.inventory.stream().filter(st -> (tool ? st.slot != null : st.slot == null)
                         && st.itemCode.equals(task.path("item").asText())).mapToLong(st -> st.quantity).sum();
                 assertEquals(task.path("quantity").asLong(), produced, name);
                 task.path("inputs").fieldNames().forEachRemaining(code -> assertEquals(0, r.owned(code), name));

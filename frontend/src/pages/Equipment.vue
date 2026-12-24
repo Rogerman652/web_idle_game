@@ -20,7 +20,7 @@ function entry(slot: string) {
 }
 const groups = computed(() => [
   { title: '战斗装备', slots: battleSlots(s.value.slotEnhancements).map(entry) },
-  { title: '生活与生产工具', slots: ['采药', '挖矿', '炼丹', '材料加工', '炼器'].map(entry) },
+  { title: '生活与生产工具', readOnly: true, slots: ['采药', '挖矿', '炼丹', '材料加工', '炼器'].map(entry) },
 ])
 const current = computed(() => worn.value.get(active.value))
 const candidates = computed(() => s.value.inventory.filter(i => !i.slot && i.equipSlot === active.value))
@@ -37,19 +37,22 @@ function open(slot: string) {
       <span>装备贡献 +{{ s.attributes.gearPower }}</span>
       <span v-for="(count, set) in s.attributes.sets" :key="set">{{ set }} · {{ count }}/6</span>
     </div>
-    <p>点击栏位查看可替换的装备或工具。</p>
+    <p>点击战斗装备栏位更换装备。工具在炼器阁升阶后永久生效。</p>
     <section v-for="group in groups" :key="group.title">
       <h3>{{ group.title }}</h3>
       <div class="items equipment-grid">
         <button v-for="{ slot, piece, level } in group.slots" :key="slot" class="slot"
-          :class="{ vacant: !piece }" @click="open(slot)">
+          :disabled="group.readOnly" :class="{ vacant: !piece }" @click="open(slot)">
           <InkIcon v-if="piece" :code="piece.itemCode" />
           <span v-else class="ink-icon" aria-hidden="true">＋</span>
           <span>
             <small>{{ slot }}<template v-if="level != null"> +{{ level }}</template></small>
             <template v-if="piece">
               <strong :data-quality="piece.quality">{{ piece.name }}</strong>
-              <small>{{ piece.quality || '速度 +' + percent(piece.speedPpm) }}</small>
+              <small v-if="piece.category === '工具'">{{ piece.tier }} 阶 · 速度 +{{ percent(piece.speedPpm) }}
+                <template v-if="piece.successPpm"> · 成功率 +{{ percent(piece.successPpm) }}</template>
+              </small>
+              <small v-else>{{ piece.quality || '速度 +' + percent(piece.speedPpm) }}</small>
             </template>
             <span v-else>未穿戴</span>
           </span>

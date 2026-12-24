@@ -60,16 +60,12 @@ it('can remove worn gear without a spare in the legacy layout', async () => {
   expect(act).toHaveBeenCalledWith('/equipment/unequip', { stackId: 'a', slot: '武器' })
 })
 
-it('compares tool bonuses and only allows replacement', async () => {
+it('shows permanent tools without replacement controls', () => {
   const tool = { ...sword, name: '药锄', category: '工具', slot: '采药', equipSlot: '采药', speedPpm: 100000 }
-  const { view, click, query, act } = setup([tool, { ...tool, slot: null, stackId: 'b', name: '新药锄', speedPpm: 200000 }])
-  query.mockResolvedValueOnce({ ...preview, slot: '采药' })
-  await click('采药')
-  expect(view.text()).not.toContain('卸下')
-  await click('新药锄 × 1')
-  expect(view.text()).toContain('速度加成 10% → 20%')
-  await click('确认穿戴')
-  expect(act).toHaveBeenCalledWith('/equipment/equip', { stackId: 'b', slot: '采药' })
+  const { view } = setup([tool])
+  const slot = view.findAll('button').find(button => button.text().includes('药锄'))!
+  expect(slot.text()).toContain('速度 +10%')
+  expect(slot.attributes('disabled')).toBeDefined()
 })
 
 it('ignores a late preview and invalidates the selection when the worn item disappears', async () => {

@@ -43,7 +43,12 @@ public class GameRepository {
             throw new GameRejection("CONFIG_UNAVAILABLE", "此存档的扩展格式尚未支持");
         }
         state.remove("format");
-        return json.convertValue(state, GameState.class);
+        var loaded = json.convertValue(state, GameState.class);
+        if (lock && loaded.inventory.stream().anyMatch(st -> st.slot == null
+                && config.isTool(loaded.configVersion, st.itemCode))) {
+            loaded.toolHistory = mapper.toolHistory(loaded).stream().map(line -> decode(line, Segment.class)).toList();
+        }
+        return loaded;
     }
 
     public void insert(GameState state) {

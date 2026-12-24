@@ -12,7 +12,7 @@ final class Production {
     final GameState s;
     final JsonNode def, tool;
     final String skill, code;
-    final boolean gather, alchemy, forge;
+    final boolean gather, alchemy, forge, upgrade;
     final int mastery, level;
     private final int skillTier, difficultyTier, tierSpeedPpm, skillXpPpm;
 
@@ -25,6 +25,7 @@ final class Production {
         skill = def.path("skill").asText();
         alchemy = "炼丹".equals(skill);
         forge = "炼器".equals(skill);
+        upgrade = forge && ToolUpgrade.isTool(r, def);
         Stack st = r.equipped(skill);
         tool = r.item(st == null ? "" : st.itemCode);
         mastery = s.mastery.getOrDefault(code, new Progress()).level;
@@ -68,11 +69,12 @@ final class Production {
     }
 
     int saving() {
-        return gather ? 0 : Math.min(500_000, def.path("savingPpm").asInt()
+        return gather || upgrade ? 0 : Math.min(500_000, def.path("savingPpm").asInt()
                 + (mastery >= 25 ? 50_000 : 0) + tool.path("savingPpm").asInt());
     }
 
     int extra() {
+        if (upgrade) return 0;
         int n = def.path("extraPpm").asInt();
         if (gather && mastery >= 25) n += 50_000;
         if (!forge && mastery >= 75) n += 100_000;
@@ -139,6 +141,11 @@ final class Production {
         out.put("successPpm", success());
         out.put("maxRounds", gather ? null : maxRounds(null));
         out.put("effect", effect(itemCode));
+        if (upgrade) {
+            out.put("itemCode", itemCode);
+            out.put("toolUpgrade", ToolUpgrade.describe(r, item));
+            out.put("unlocked", level >= def.path("level").asInt() && ToolUpgrade.reason(r, def).isEmpty());
+        }
         out.put("category", item.path("category").asText());
         out.put("slot", item.path("slot").asText(""));
         out.put("tier", item.path("tier").asInt());
@@ -154,7 +161,7 @@ final class Production {
             if (missing != null && r.owned(e.getKey()) < n) missing.add(r.material(e.getKey(), n));
             max = Math.min(max, r.owned(e.getKey()) / n);
         }
-        return Long.toString(max);
+        return upgrade ? null : Long.toString(max);
     }
 
     private String effect(String itemCode) {
@@ -194,7 +201,7 @@ final class Production {
     private List<Reward> rewards(String itemCode) {
         List<Reward> result = new ArrayList<>();
         result.add(new Reward(10, "速度 +5%"));
-        result.add(new Reward(25, gather ? "额外产出率 +5 个百分点" : "节省率 +5 个百分点"));
+        if (!upgrade) result.add(new Reward(25, gather ? "额外产出率 +5 个百分点" : "节省率 +5 个百分点"));
         if (gather) {
             result.add(new Reward(50, "速度 +10%"));
             result.add(new Reward(75, "额外产出率 +10 个百分点"));
@@ -273,7 +280,8 @@ final class Production {
                 quantity += gather ? 1 : quantity;
                 r.gain("额外产出轮次", Fraction.ONE);
             }
-            r.give(output, quantity, r.item(output).path("category").asText().equals("装备") ? quality() : 0, true);
+            if (upgrade) ToolUpgrade.complete(r, output);
+            else r.give(output, quantity, r.item(output).path("category").asText().equals("装备") ? quality() : 0, true);
             if (gather && hit("rare", rare())) r.give(def.path("rareItem").asText(), 1, 0, true);
         }
         Fraction xp = new Fraction(def.path("skillXp").asLong() * skillXpPpm, ok ? PPM : 2 * PPM);

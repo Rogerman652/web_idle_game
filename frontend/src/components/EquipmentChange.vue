@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { equipmentChanges, percent } from '../format'
+import { equipmentChanges } from '../format'
 import { useGame } from '../store'
 import type { EquipmentPreview, Item } from '../types'
 import GameButton from './GameButton.vue'
@@ -51,14 +51,8 @@ async function confirmChange() {
   <p v-if="game.error" role="alert">{{ game.error }}</p>
   <div v-if="preview && selected" class="work-block">
     <h3>{{ preview.slot }} · {{ verb }} {{ selected.quality }} {{ selected.name }}</h3>
-    <template v-if="selected.category === '工具'">
-      <p>速度加成 {{ percent(current?.speedPpm ?? 0) }} → {{ percent(selected.speedPpm) }}</p>
-      <p>成功率加成 {{ percent(current?.successPpm ?? 0) }} → {{ percent(selected.successPpm) }}</p>
-    </template>
-    <template v-else>
-      <p>{{ equipmentChanges(preview) || '战斗属性不变' }}</p>
-      <SecretComparison :preview="preview" />
-    </template>
+    <p>{{ equipmentChanges(preview) || '战斗属性不变' }}</p>
+    <SecretComparison :preview="preview" />
     <GameButton primary :disabled="game.locked" @click="confirmChange">确认{{ verb }}</GameButton>
   </div>
 </template>

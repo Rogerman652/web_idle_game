@@ -108,7 +108,8 @@ function filterItems(value: string) {
       @click="useItem()"
       >{{ supplyPill ? '转为狩猎补给' : '使用' }}</GameButton
     >
-    <EquipmentChange v-if="item.equipSlot" v-slot="{ inspect }" @changed="changed">
+    <RouterLink v-if="item.category === '工具'" :to="{ name: 'forge', query: { tab: 'tools' } }">前往工具升阶</RouterLink>
+    <EquipmentChange v-else-if="item.equipSlot" v-slot="{ inspect }" @changed="changed">
       <div class="chips">
         <RouterLink v-if="game.saved?.slotEnhancements && item.category === '装备'"
           :to="{ name: 'forge', query: { tab: 'promote', stackId: item.stackId } }">前往炼器阁</RouterLink>

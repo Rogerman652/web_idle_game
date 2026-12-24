@@ -219,6 +219,15 @@ public final class GameEngine {
         s.segments.clear();
         if (lateUpgrade(s, at(s.settledAtMs))) r = upgrade(s);
         else initializeProgress(s);
+        var items = r.c.path("items");
+        if (s.inventory.stream().anyMatch(st -> st.slot == null &&
+                "工具".equals(items.path(st.itemCode).path("category").asText()))) {
+            Map<String,JsonNode> versions = new HashMap<>();
+            releases.values().forEach(v -> versions.put(v.path("version").asText(), v));
+            ToolUpgrade.reconcile(r, versions);
+        }
+        if (s.activity != null && "CRAFTING".equals(s.activity.type) && ToolUpgrade.isTool(r, r.recipe(s.activity)))
+            r.checkEnd();
         if (s.catchupTargetAtMs == null) s.catchupTargetAtMs = Math.max(now, s.settledAtMs);
         long target = s.catchupTargetAtMs;
         long started = nanoClock.getAsLong();
@@ -305,6 +314,10 @@ public final class GameEngine {
                 var def = args.path("defaultActivity");
                 var target = def.isNull() ? null : r.target(def);
                 if (target != null && !r.unlocked(target)) throw rejected("目标尚未解锁");
+                if (target != null && "CRAFTING".equals(target.type) && ToolUpgrade.isTool(r, r.recipe(target))) {
+                    String reason = ToolUpgrade.reason(r, r.recipe(target));
+                    if (!reason.isEmpty()) throw rejected(reason);
+                }
                 s.defaultActivity = target;
             }
             case "arts/learn", "arts/equip" ->

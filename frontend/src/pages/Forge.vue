@@ -20,7 +20,7 @@ const rank = computed(() => {
   return '一二三四五六七八九帝'[Math.floor(level / 10)] + '品炼器师'
 })
 const furnace = computed(() => s.value.inventory.find(i => i.slot === '炼器'))
-const tabs = { gear: '装备打造', tools: '工具打造', dismantle: '装备分解', promote: '装备升品', enhance: '部位强化' }
+const tabs = { gear: '装备打造', tools: '工具升阶', dismantle: '装备分解', promote: '装备升品', enhance: '部位强化' }
 const tab = computed(() => typeof route.query.tab === 'string' ? route.query.tab : 'gear')
 const stackId = computed(() => typeof route.query.stackId === 'string' ? route.query.stackId : undefined)
 </script>

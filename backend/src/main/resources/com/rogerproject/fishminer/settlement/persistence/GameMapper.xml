@@ -264,6 +264,16 @@
                timestamptz 'epoch' + (value->>'toMs')::bigint * interval '1 ms',value->>'stopReason',value->'gains'
         FROM jsonb_array_elements(#{rows}::jsonb) WITH ORDINALITY
     </insert>
+    <select id="toolHistory" resultType="string">
+        SELECT jsonb_build_object('configVersion', s.config_version, 'targetCode', r.target_id,
+                                  'gains', s.gains)::text
+        FROM settlement_segment s JOIN activity_run r USING (world_id,character_id,activity_id)
+        WHERE <include refid="owned"/> AND r.kind = 'CRAFTING'
+          AND EXISTS (SELECT 1 FROM inventory_stack i
+                      WHERE i.world_id = s.world_id AND i.character_id = s.character_id
+                        AND jsonb_exists(s.gains, i.item_id) AND i.slot IS NULL)
+        ORDER BY s.state_version, s.seq
+    </select>
     <select id="segments" resultType="string">
         SELECT jsonb_build_object(
             'activityId',s.activity_id,'type',r.kind,'targetCode',r.target_id,
