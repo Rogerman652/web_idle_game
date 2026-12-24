@@ -99,6 +99,7 @@ public class GameRepository {
             estate.set("buildings", json.valueToTree(state.buildings));
             if (state.commerce.active()) estate.set("commerce", json.valueToTree(state.commerce));
             if (state.gardenReserve != 0) estate.put("gardenReserve", state.gardenReserve);
+            if (!state.gardenSell.isEmpty()) estate.set("gardenSell", json.valueToTree(state.gardenSell));
             if (!state.gardenAuto.isEmpty()) estate.set("gardenAuto", json.valueToTree(state.gardenAuto));
             estate.set("plots", json.valueToTree(state.plots));
         }

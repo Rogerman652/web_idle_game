@@ -44,7 +44,7 @@ public final class Commerce {
                 check(route.path(key).isInt() && route.path(key).asInt() > 0);
             check(route.path("reputation").asInt(-1) >= 0);
         }
-        check(c.has("guild") == !version.equals("test-v14") && c.has("projects") == version.matches("test-v(1[6-9]|20)"));
+        check(c.has("guild") == !version.equals("test-v14") && c.has("projects") == version.matches("test-v(1[6-9]|2[01])"));
         if (c.has("guild")) {
             var g = c.path("guild");
             check(g.path("thresholds").size() == 10 && g.path("titles").size() == 10
@@ -91,10 +91,13 @@ public final class Commerce {
 
     void change(Rules r, long amount, String label) { change(r, amount, label, true); }
 
-    private void change(Rules r, long amount, String label, boolean operating) {
+    long incomeRoom(Rules r) {
         // 其他入账不得挤占已锁定的本轮利润，否则下一次离线结算可能无法完成。
-        long pending = voyage == null ? 0 : voyage.profit();
-        if (amount > 0 && amount > room(r) - pending) throw rejected("金币超出上限");
+        return room(r) - (voyage == null ? 0 : voyage.profit());
+    }
+
+    private void change(Rules r, long amount, String label, boolean operating) {
+        if (amount > 0 && amount > incomeRoom(r)) throw rejected("金币超出上限");
         if (amount < -r.s.coins) throw rejected("金币不足，还差 " + (-amount - r.s.coins) + " 金币");
         r.s.coins += amount;
         int limit = config(r).path("ledgerLimit").asInt();

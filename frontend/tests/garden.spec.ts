@@ -42,6 +42,24 @@ it('previews seeds without writing and submits only the chosen crop and slot', a
   expect(estateAction).toHaveBeenCalledWith('garden.plant', '1:聚灵草')
 })
 
+it('estimates full-sale returns separately for the seed and the next loop without submitting', async () => {
+  const { view } = setup({
+    buildings: [{ name: '灵植傀儡', level: 2, nextPrice: 0 }],
+    crops: [
+      { item: '血灵芝', level: 1, cost: 10, minutes: 45, quantity: 8 },
+      { item: '凝血草', level: 1, cost: 4, minutes: 30, quantity: 7 },
+    ],
+  })
+  useGame().saved!.market = {
+    coins: '500', limit: 9999, upgrades: [],
+    goods: ['血灵芝', '凝血草'].map((name, i) => ({ name, sell: i ? 2 : 4, buy: 0, stock: '0', reserved: '0' })),
+  }
+  await view.get('article select').setValue('凝血草')
+  expect(view.get('.seed').text()).toContain('全售 32 金币 · 每轮净赚 22 · 每游戏小时净赚 29.33')
+  expect(view.get('article').text()).toContain('预计 7 株 · 全售 14 金币 · 每轮净赚 10 · 每游戏小时净赚 20.00')
+  expect(estateAction).not.toHaveBeenCalled()
+})
+
 it('disables purchases with too few coins and explains the shortfall', () => {
   const { view, button } = setup({ coins: '1' })
   expect(button('播种').element.disabled).toBe(true)
@@ -107,4 +125,22 @@ it('uses exact decimal reserves and requires manual resume after a pause', async
   expect(estateAction).toHaveBeenCalledTimes(1)
   await button('恢复照料').trigger('click')
   expect(estateAction).toHaveBeenCalledWith('garden.auto', '1:凝血草')
+})
+
+it('keeps sale drafts by herb, distinguishes zero from off and validates exact counts', async () => {
+  const { view, button } = setup({
+    sell: { 聚灵草: '0' }, buildings: [{ name: '灵植傀儡', level: 2, nextPrice: 0 }],
+  })
+  const input = view.get('.sale input')
+  await input.setValue('9223372036854775808')
+  expect(button('开启自动出售').element.disabled).toBe(true)
+  await input.setValue('9007199254740993')
+  await view.get('.seed select').setValue('聚灵草')
+  expect(view.get('.sale').text()).toContain('已开启，保留 0 株')
+  expect(estateAction).not.toHaveBeenCalled()
+  await button('关闭自动出售').trigger('click')
+  expect(estateAction).toHaveBeenCalledWith('garden.sell', '聚灵草:off')
+  await view.get('.seed select').setValue('凝血草')
+  await button('开启自动出售').trigger('click')
+  expect(estateAction).toHaveBeenCalledWith('garden.sell', '凝血草:9007199254740993')
 })

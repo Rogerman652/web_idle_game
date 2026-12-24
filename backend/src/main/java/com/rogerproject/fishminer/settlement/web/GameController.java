@@ -44,7 +44,7 @@ public class GameController {
         only(body, "action", "target", "quantity");
         oneOf(body, "action", "book.wear", "book.clear", "market.sell", "market.buy", "market.upgrade",
                 "market.fill", "guild.accept", "guild.drop", "guild.deliver", "guild.build",
-                "garden.plant", "garden.harvest", "garden.upgrade", "garden.auto", "garden.reserve");
+                "garden.plant", "garden.harvest", "garden.upgrade", "garden.auto", "garden.reserve", "garden.sell");
         string(body, "target");
         numberString(body, "quantity", false);
         return command("estate/action", body, Api.requestId(key));

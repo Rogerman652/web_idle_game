@@ -18,6 +18,20 @@ class GardenTest {
     private final GameState s = engine.newGame(CUT);
     private final Rules r = new Rules(s, CONFIG.version("test-v12"), LOW);
 
+    @Test void tierYieldsIncludeWellBonusAndRejectMissingTier() {
+        var config = CONFIG.version("test-v21").deepCopy();
+        var garden = (ObjectNode) config.path("garden");
+        int[] yields = {6, 8, 10, 14, 18};
+        Garden.validate(config);
+        s.buildings.put("聚灵井", 2);
+        for (var crop : Garden.view(new Rules(s, config, LOW)).crops()) {
+            int tier = config.path("items").path(crop.item()).path("tier").asInt();
+            assertEquals(yields[tier - 1] + 2, crop.quantity(), crop.item());
+        }
+        ((ObjectNode) garden.at("/tiers/2")).remove("baseYield");
+        assertThrows(IllegalStateException.class, () -> Garden.validate(config));
+    }
+
     @Test void onlyUnlockedHerbsAndOwnedVacantFieldsAcceptPlanting() {
         assertEquals(1, Garden.view(r).fieldCount());
         assertEquals(15, Garden.view(r).crops().size());

@@ -74,7 +74,7 @@ public final class GameEngine {
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
                 || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
                 || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])")
-                || next.matches("test-v(1[3-9]|20)") && state.configVersion.matches("test-v([1-9]|1[0-9])")
+                || next.matches("test-v(1[3-9]|2[01])") && state.configVersion.matches("test-v([1-9]|1[0-9]|20)")
                 && Integer.parseInt(next.substring(6)) > Integer.parseInt(state.configVersion.substring(6));
     }
 
@@ -279,7 +279,7 @@ public final class GameEngine {
                             s.commerce.act(r, op, target, quantity);
                     case "market.fill" -> Market.fill(r, target, quantity);
                     case "market.sell", "market.buy", "market.upgrade" -> Market.act(r, op, target, quantity);
-                    case "garden.plant", "garden.harvest", "garden.upgrade", "garden.auto", "garden.reserve" -> Garden.act(r, op, target, quantity);
+                    case "garden.plant", "garden.harvest", "garden.upgrade", "garden.auto", "garden.reserve", "garden.sell" -> Garden.act(r, op, target, quantity);
                     default -> throw invalid();
                 }
             }

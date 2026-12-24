@@ -9,7 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CombatArtsTest {
     static final GameConfig CONFIG = GameConfig.forTests(Path.of("../game-config"));
-    static final long START = CONFIG.releases().lastKey();
+    static final long START = CONFIG.releases().entrySet().stream()
+            .filter(e -> "test-v20".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
     final Draw draw = (seed, event, key) -> 999999;
     final GameEngine engine = new GameEngine(CONFIG.releases(), () -> 0L, 10000, draw);
     final GameState s = engine.newGame(START);

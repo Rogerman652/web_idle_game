@@ -176,6 +176,8 @@ class GameFlowTest {
         now = CONFIG.releases().lastKey();
         sync();
         action("activities/start", Map.of("type", "GATHERING", "targetCode", "凝血草"));
+        // 固定采药随机序列，避免额外掉落干扰单次结算断言。
+        state.activity.seed = "00".repeat(32);
         var activity = state.activity.activityId;
         var sword = new GameState.Stack();
         sword.itemCode = "铁剑";

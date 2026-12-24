@@ -30,7 +30,7 @@ public final class Market {
                 throw new IllegalStateException("商店收购配置无效 " + entry.getKey());
         }
         boolean expanded = expanded(c);
-        boolean commerce = c.path("version").asText().matches("test-v(1[4-9]|20)");
+        boolean commerce = c.path("version").asText().matches("test-v(1[4-9]|2[01])");
         if (commerce) Commerce.validate(c);
         if (expanded && (sell.size() != (c.has("pageDrops") ? 77 : 59) || buy.size() != (c.has("pageDrops") ? 76 : commerce ? 71 : 59)))
             throw new IllegalStateException("坊市供应清单不完整");

@@ -16,6 +16,7 @@ public final class GameState {
     public Set<String> purchases = new TreeSet<>();
     public Map<String,Integer> buildings = new TreeMap<>();
     public long gardenReserve;
+    public Map<String,Long> gardenSell = new TreeMap<>();
     public Map<String,Garden.Automation> gardenAuto = new TreeMap<>();
     public Map<String,Plot> plots = new TreeMap<>();
     public long stateVersion = 1, createdAtMs, settledAtMs, lastCompletedAtMs;

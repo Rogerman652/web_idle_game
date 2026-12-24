@@ -1,5 +1,6 @@
 package com.rogerproject.fishminer.settlement.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,18 +20,21 @@ public final class Garden {
     public record Crop(String item, int level, int cost, int minutes, int quantity) {}
     public record View(String coins, int herbalLevel, int fieldCount, int cultivationPpmPerLevel,
                        List<Building> buildings, List<Crop> crops, Map<String, Plot> plots,
-                       String reserve, Map<String, Automation> auto) {}
+                       String reserve, Map<String, Automation> auto,
+                       @JsonInclude(JsonInclude.Include.NON_NULL)
+                       Map<String, String> sell) {}
 
     private Garden() {}
 
     public static void validate(JsonNode c) {
         var config = c.path("garden");
+        if (supportsSale(c) && config.has("baseYield") || !supportsSale(c) && !config.has("baseYield"))
+            throw new IllegalStateException("灵田产量版本不匹配");
         var prices = config.path("prices");
-        boolean automated = c.path("version").asText().matches("test-v(1[7-9]|20)");
+        boolean automated = c.path("version").asText().matches("test-v(1[7-9]|2[01])");
         var names = automated ? Set.of(FIELD, ROOM, WELL, PUPPET) : BUILDINGS;
         if (!prices.isObject() || prices.size() != names.size()
                 || automated && prices.path(PUPPET).size() != 2
-                || !positive(config.path("baseYield"), 10000)
                 || !positive(config.path("cultivationPpmPerLevel"), Rules.PPM))
             throw new IllegalStateException("洞府配置无效");
         for (String name : names) {
@@ -48,9 +52,21 @@ public final class Garden {
             var seed = config.path("tiers").path(tier.asText());
             if (!key.equals(row.getValue().path("item").asText()) || key.contains(":")
                     || !positive(tier, Integer.MAX_VALUE) || !positive(seed.path("cost"), Integer.MAX_VALUE)
-                    || !positive(seed.path("minutes"), Integer.MAX_VALUE))
+                    || !positive(seed.path("minutes"), Integer.MAX_VALUE)
+                    || supportsSale(c) && (!positive(c.at("/market/sell").path(key), Integer.MAX_VALUE)
+                        || seed.path("baseYield").asLong() + prices.path(WELL).size() > c.at("/market/limit").asLong())
+                    || !positive(baseYield(config, seed), 10000))
                 throw new IllegalStateException("灵田种苗配置无效 " + key);
         }
+    }
+
+    private static boolean supportsSale(JsonNode config) {
+        return "test-v21".equals(config.path("version").asText());
+    }
+
+    private static JsonNode baseYield(JsonNode garden, JsonNode tier) {
+        // 历史配置全阶共用同一个产量，跨版补算时仍按播种时的配置读取。
+        return garden.has("baseYield") ? garden.path("baseYield") : tier.path("baseYield");
     }
 
     private static boolean positive(JsonNode n, int max) {
@@ -75,7 +91,7 @@ public final class Garden {
         var garden = r.c.path("garden");
         var tier = garden.path("tiers").path(r.item(item).path("tier").asText());
         return new Crop(item, task.path("level").asInt(), tier.path("cost").asInt(), tier.path("minutes").asInt(),
-                garden.path("baseYield").asInt() + r.s.buildings.getOrDefault(WELL, 0));
+                baseYield(garden, tier).asInt() + r.s.buildings.getOrDefault(WELL, 0));
     }
 
     static View view(Rules r) {
@@ -89,27 +105,41 @@ public final class Garden {
         for (var task : r.c.path("gathering").properties()) {
             if (isHerb(task.getValue())) crops.add(crop(r, task.getKey()));
         }
+        var sell = new java.util.TreeMap<String, String>();
+        r.s.gardenSell.forEach((item, count) -> sell.put(item, count.toString()));
         return new View(Long.toString(r.s.coins), r.s.skills.get("采药").level, fields(r),
                 config.path("cultivationPpmPerLevel").asInt(), buildings, crops, Map.copyOf(r.s.plots),
-                Long.toString(r.s.gardenReserve), Map.copyOf(r.s.gardenAuto));
+                Long.toString(r.s.gardenReserve), Map.copyOf(r.s.gardenAuto), supportsSale(r.c) ? sell : null);
+    }
+
+    private static long parseReserve(String value) {
+        if (!value.matches("0|[1-9][0-9]{0,18}")) throw invalid();
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException overflow) {
+            throw invalid();
+        }
     }
 
     static void act(Rules r, String action, String target, long quantity) {
         if (!r.c.has("garden") || quantity != 1 || target == null) throw invalid();
         if ("garden.reserve".equals(action)) {
             requireLevel(r, 2);
-            if (!target.matches("0|[1-9][0-9]{0,18}")) throw invalid();
-            try {
-                r.s.gardenReserve = Long.parseLong(target);
-            } catch (NumberFormatException overflow) {
-                throw invalid();
-            }
+            r.s.gardenReserve = parseReserve(target);
             return;
         }
         int cut = target.indexOf(':');
         if (cut <= 0 || cut == target.length() - 1) throw invalid();
         String key = target.substring(0, cut);
         String value = target.substring(cut + 1);
+        if ("garden.sell".equals(action)) {
+            if (!supportsSale(r.c)) throw invalid();
+            requireLevel(r, 2);
+            unlockedCrop(r, key);
+            if ("off".equals(value)) r.s.gardenSell.remove(key);
+            else r.s.gardenSell.put(key, parseReserve(value));
+            return;
+        }
         if ("garden.upgrade".equals(action)) {
             upgrade(r, key, value);
             return;
@@ -186,6 +216,10 @@ public final class Garden {
                 return;
             }
             harvest(r, field, Long.toString(plot.plantedAtMs()));
+            if (!sellHarvest(r, plot)) {
+                r.s.gardenAuto.put(field, new Automation(mode, true));
+                return;
+            }
         }
         if (HARVEST.equals(mode)) return;
         if (r.s.coins - r.s.gardenReserve < crop(r, mode).cost()) {
@@ -193,6 +227,19 @@ public final class Garden {
             return;
         }
         plant(r, field, mode);
+    }
+
+    private static boolean sellHarvest(Rules r, Plot plot) {
+        String item = plot.item();
+        Long keep = r.s.gardenSell.get(item);
+        if (keep == null || !supportsSale(r.c)) return true;
+        // 先全量入包记图鉴，再以本批为上限，避免卖出旧库存或同刻主活动产物。
+        long surplus = r.owned(item) - Math.max(keep, Market.reserved(r, item));
+        long count = Math.min(plot.quantity(), surplus);
+        if (count <= 0) return true;
+        if (count * r.c.at("/market/sell").path(item).asLong() > r.s.commerce.incomeRoom(r)) return false;
+        Market.act(r, "market.sell", item, count);
+        return true;
     }
 
     private static Crop unlockedCrop(Rules r, String item) {

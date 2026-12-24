@@ -9,9 +9,9 @@
     </sql>
     <sql id="breakthroughTarget">
         CASE WHEN c.stage_id::int BETWEEN 0 AND 2 THEN '斗者'
-             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20') THEN '斗师'
-             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20') THEN '大斗师'
-             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20') THEN '斗灵' END
+             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21') THEN '斗师'
+             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21') THEN '大斗师'
+             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21') THEN '斗灵' END
     </sql>
     <sql id="attempt">
         jsonb_build_object('attemptId',attempt_id,'targetRealm',target_id,'fingerprint',fingerprint,'pillCode',pill_id,

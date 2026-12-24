@@ -313,6 +313,14 @@ class GamePersistenceIntegrationTest {
 
     @Test
     void automatedPlotsSurviveRollbackReplayAndConcurrentSync() throws Exception {
+        verifyAutomatedPlots(false);
+    }
+
+    @Test void autoSalesSurviveRollbackReplayAndConcurrentSync() throws Exception {
+        verifyAutomatedPlots(true);
+    }
+
+    private void verifyAutomatedPlots(boolean sell) throws Exception {
         UUID owner = player(), other = UUID.randomUUID();
         transactions.executeWithoutResult(tx -> {
             db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
@@ -325,6 +333,11 @@ class GamePersistenceIntegrationTest {
             s.stateVersion++;
             repository.save(s);
         });
+        if (sell) {
+            var sale = json.createObjectNode().put("action", "garden.sell").put("target", "凝血草:2").put("quantity", "1");
+            UUID saleKey = UUID.randomUUID();
+            for (int i = 0; i < 2; i++) assertEquals(200, service.command(owner, "estate/action", sale, saleKey).status());
+        }
         var auto = json.createObjectNode().put("action", "garden.auto").put("target", "1:凝血草").put("quantity", "1");
         transactions.executeWithoutResult(tx -> {
             assertEquals(200, service.command(owner, "estate/action", auto, key).status());
@@ -348,13 +361,18 @@ class GamePersistenceIntegrationTest {
             for (var result : pool.invokeAll(List.of(sync, sync))) result.get();
         }
         var after = transactions.execute(tx -> repository.find(owner, false));
-        assertEquals(10, after.coins);
+        assertEquals(sell ? 26 : 10, after.coins);
         assertEquals(10, after.gardenReserve);
         assertEquals(0, db.queryForObject("SELECT count(*) FROM inventory_stack WHERE world_id=? AND item_id=?",
                 Integer.class, other, "凝血草"));
         assertEquals(12L, after.discoveries.get("凝血草"));
-        assertTrue(after.gardenAuto.get("1").paused());
-        assertTrue(after.plots.isEmpty());
+        assertEquals(!sell, after.gardenAuto.get("1").paused());
+        assertEquals(!sell, after.plots.isEmpty());
+        if (sell) {
+            assertEquals(2L, after.gardenSell.get("凝血草"));
+            assertEquals(2L, after.inventory.stream().filter(i -> "凝血草".equals(i.itemCode))
+                    .mapToLong(i -> i.quantity).sum());
+        }
     }
 
     private GameState.Stack addSwords(GameState state, String quality, int attack) {

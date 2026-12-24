@@ -25,6 +25,7 @@ export interface GardenView {
   crops: Crop[]
   buildings: Building[]
   reserve?: string
+  sell?: Record<string, string | undefined>
   auto?: Record<string, { mode: string; paused: boolean } | undefined>
   plots: Record<string, Plot | undefined>
 }
@@ -50,12 +51,16 @@ const puppet = computed(() => garden.value?.buildings.find(b => b.name === '灵�
 const modes = ref<Record<number, string>>({})
 const reserveDraft = ref<string>()
 const reserve = computed(() => reserveDraft.value ?? garden.value?.reserve ?? '0')
-const validReserve = computed(() => /^(0|[1-9][0-9]{0,18})$/.test(reserve.value)
-  && BigInt(reserve.value) <= 9223372036854775807n)
+const validCount = (value: string) => /^(0|[1-9][0-9]{0,18})$/.test(value)
+  && BigInt(value) <= 9223372036854775807n
+const validReserve = computed(() => validCount(reserve.value))
+const sellDrafts = ref<Record<string, string>>({})
 const crop = computed(() => {
   const crops = garden.value?.crops
   return crops?.find(c => c.item === selected.value) ?? crops?.[0]
 })
+const savedKeep = computed(() => garden.value?.sell?.[crop.value?.item ?? ''])
+const keep = computed(() => sellDrafts.value[crop.value?.item ?? ''] ?? savedKeep.value ?? '0')
 const fields = computed(() => {
   const g = garden.value
   if (!g) return []
@@ -72,9 +77,17 @@ const confirm = ref<Building>()
 const pending = ref('')
 const shortage = (cost: number) => Math.max(0, cost - Number(garden.value?.coins ?? 0))
 
+function preview(seed: Crop) {
+  const price = game.saved?.market?.goods.find(g => g.name === seed.item)?.sell
+  if (!price) return ''
+  const gross = price * seed.quantity
+  const net = gross - seed.cost
+  return `全售 ${gross} 金币 · 每轮净赚 ${net} · 每游戏小时净赚 ${(net * 60 / seed.minutes).toFixed(2)}`
+}
+
 function effect(b: Building, level: number) {
   switch (b.name) {
-    case '灵植傀儡': return ['手动照料', '自动收获', '自动收获与循环播种'][level]
+    case '灵植傀儡': return ['手动照料', '自动收获', garden.value?.sell ? '循环播种与自动出售' : '自动收获与循环播种'][level]
     case '灵田': return (level + 1) + ' 块地'
     case '修炼室': return '基础修炼 +' + percent(level * (garden.value?.cultivationPpmPerLevel ?? 0))
     case '聚灵井': return '播种产量 +' + level + ' 株'
@@ -90,6 +103,10 @@ async function act(action: string, target: string) {
     const plot = garden.value?.plots[key]
     const result = await estateAction('garden.' + action, target)
     if (!result) return
+    if (action === 'sell') {
+      delete sellDrafts.value[key]
+      game.notice = key + (value === 'off' ? '已关闭自动出售。' : '已开启自动出售，保留 ' + value + ' 株。')
+    }
     if (action === 'auto') {
       delete modes.value[Number(key)]
       game.notice = '灵田 ' + key + (garden.value?.auto?.[key]?.paused ? ' 已暂停，请检查地块提示。' : ' 照料设置已保存。')
@@ -129,8 +146,24 @@ async function act(action: string, target: string) {
           <div>
             <b>{{ crop.item }} × {{ crop.quantity }}</b>
             <small>{{ crop.minutes }} 分钟成熟 · 每块 {{ crop.cost }} 金币</small>
+            <small class="profit">{{ preview(crop) }}</small>
           </div>
         </div>
+      </div>
+      <div v-if="puppet >= 2 && garden.sell" class="reserve sale">
+        <b>{{ crop.item }}自动出售 · {{ savedKeep === undefined ? '已关闭' : '已开启，保留 ' + savedKeep + ' 株' }}</b>
+        <label>保留株数
+          <input inputmode="numeric" maxlength="19" :value="keep"
+            @input="sellDrafts[crop.item] = ($event.target as HTMLInputElement).value" />
+        </label>
+        <GameButton :disabled="game.locked || !!pending || !validCount(keep) || savedKeep === keep"
+          @click="act('sell', crop.item + ':' + keep)">
+          {{ savedKeep === undefined ? '开启自动出售' : '保存保留株数' }}
+        </GameButton>
+        <GameButton v-if="savedKeep !== undefined" :disabled="game.locked || !!pending"
+          @click="act('sell', crop.item + ':off')">关闭自动出售</GameButton>
+        <small v-if="!validCount(keep)" class="danger">请输入 0 到 9223372036854775807 的整数，不要加前导零。</small>
+        <small>所有地块共用。仅在自动收获时卖出本批超额药材，保留旧库存和当前挂机一轮用量。填 0 也不会卖出旧库存。全售估算未扣除保留量，实际收入见收支记录。</small>
       </div>
       <div v-if="puppet >= 2" class="reserve">
         <label>自动播种保留金币
@@ -179,9 +212,17 @@ async function act(action: string, target: string) {
                 </template>
               </select>
             </label>
-            <small v-if="auto?.paused" class="danger">已暂停 · {{ plot ? '药材数量超出上限' : '可用金币不足或受保留额限制' }}，请手动恢复。</small>
-            <small v-if="seed">{{ plot ? '本轮收获后' : '启用后立即' }}播种{{ seed.item }}，离线也会自动扣费。</small>
-            <small v-else-if="mode === 'harvest'">成熟后自动入背包，不再续种。</small>
+            <small v-if="auto?.paused" class="danger">已暂停 · {{ plot ? '药材数量超出上限' : '请检查播种余额、保留额或出售入账上限' }}，请手动恢复。</small>
+            <small v-if="plot && auto && !auto.paused && garden.sell?.[plot.item] !== undefined">
+              自动收获时出售本批超额{{ plot.item }}，至少保留 {{ garden.sell[plot.item] }} 株。
+            </small>
+            <template v-if="seed">
+              <small>{{ plot ? '本轮收获后' : '启用后立即' }}播种{{ seed.item }}，离线也会自动扣费。</small>
+              <small class="profit">预计 {{ seed.quantity }} 株 · {{ preview(seed) }}</small>
+              <small v-if="garden.sell">{{ seed.item }}自动出售 · {{ garden.sell[seed.item] === undefined
+                ? '已关闭，收获入包' : '已开启，至少保留 ' + garden.sell[seed.item] + ' 株' }}</small>
+            </template>
+            <small v-else-if="mode === 'harvest'">成熟后自动收获，不再续种。</small>
             <GameButton v-if="auto?.paused || mode !== (auto?.mode ?? 'off')" :disabled="game.locked"
               @click="act('auto', slot + ':' + mode)">
               {{ auto?.paused && mode === auto.mode ? '恢复照料' : '保存照料设置' }}
@@ -224,6 +265,9 @@ async function act(action: string, target: string) {
 <style scoped>
 .reserve { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .reserve small { flex-basis: 100%; }
+.sale { border-block: 1px solid var(--border); padding: 12px 0; margin-bottom: 12px; }
+.sale b { flex-basis: 100%; }
+.sale label, .sale input { min-width: 0; max-width: 100%; }
 .reserve label, .automation label { margin: 0; }
 .automation { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
 .automation, .automation label, .automation select, article { min-width: 0; }
@@ -238,6 +282,7 @@ async function act(action: string, target: string) {
 .seed label { margin: 0; min-width: 0; }
 .estimate { display: flex; align-items: center; gap: 10px; }
 .estimate .ink-icon { width: 46px; height: 46px; }
+.profit { display: block; color: var(--accent); line-height: 1.6; }
 article {
   display: grid;
   align-content: space-between;
