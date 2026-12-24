@@ -264,7 +264,7 @@ async function confirm() {
         <div class="choices">
           <RouterLink v-for="[name, m] in visible" :key="name" class="choice" :class="{ running: studying(name), sealed: !m.learned && !m.available }"
             :to="link({ type: 'STUDY', targetCode: name })">
-            <h3><InkIcon :code="name" /><span class="seal">{{ m.element }}</span>{{ name }}</h3>
+            <h3><InkIcon :code="name" /><span class="method-element">{{ m.element }}</span>{{ name }}</h3>
             <small>{{ m.grade }} · {{ m.style }} · {{ m.stage }}</small>
             <p>{{ m.passive }}</p>
             <ProgressBar v-if="m.learned && s.arts[name].requiredXp !== '0'" :title="'熟练度 Lv.' + s.arts[name].level"
@@ -281,7 +281,7 @@ async function confirm() {
       <div v-else-if="detail" class="manuals">
         <article v-for="[name, m] in visible" :key="name" class="manual" :class="{ equipped: equipped(name) }">
           <div class="split">
-            <h3><InkIcon :code="name" /><span class="seal">{{ m.element }}</span>{{ name }}</h3>
+            <h3><InkIcon :code="name" /><span class="method-element">{{ m.element }}</span>{{ name }}</h3>
             <b :class="{ accent: m.learned || m.available }">
               {{ equipped(name) ? (m.slot ? '已装备' : '主修') : m.learned ? '已学习' : m.available ? '可解锁' : '未解锁' }}
             </b>
@@ -402,7 +402,15 @@ async function confirm() {
 .manual.equipped { border-top: 3px solid var(--accent); }
 .manual h3 { margin: 0; }
 .manual > :last-child { margin-top: auto; }
-.seal { display: inline-block; border: 1px solid; padding: 0 5px; font: 18px/1.5 var(--serif); margin-right: 8px; color: var(--cinnabar); }
+.method-element {
+  display: inline-block;
+  vertical-align: middle;
+  border: 1px solid;
+  padding: 0 5px;
+  font: 18px/1.5 var(--serif);
+  margin-right: 8px;
+  color: var(--cinnabar);
+}
 .passive { color: var(--accent); border-left: 2px solid var(--border); padding-left: 10px; }
 .manual a { display: inline-flex; align-items: center; min-height: 44px; }
 </style>

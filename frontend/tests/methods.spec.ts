@@ -59,9 +59,13 @@ it('previews without spending, confirms learning, compares equipment and studies
   expect(wrapper.text()).not.toContain('永久感悟')
   await click('功法阁')
   await click('可解锁')
+  expect(wrapper.get('.choice h3 .ink-icon + .method-element').text()).toBe('土')
+  expect(wrapper.find('.choice h3 .seal').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('学习功法')
   route.query.target = '铁壁诀'
   await flushPromises()
+  expect(wrapper.get('.manual h3 .ink-icon + .method-element').text()).toBe('土')
+  expect(wrapper.find('.manual h3 .seal').exists()).toBe(false)
   await click('学习功法')
   expect(wrapper.text()).toContain('铁锭 × 5')
   expect(api.mock.calls).toHaveLength(before)
@@ -152,7 +156,7 @@ it('filters combat slots and confirms an atomic local preset with empty optional
     methodCatalog: {
       纳气诀: { learned: true, element: '无' },
       碎石掌: { learned: true, slot: 'SKILL', style: '攻击' },
-      猛虎拳: { available: true, slot: 'SKILL', style: '攻击', materials: [{ itemCode: '魔兽皮', required: '1' }] },
+      猛虎拳: { available: true, slot: 'SKILL', style: '攻击', element: '攻', materials: [{ itemCode: '魔兽皮', required: '1' }] },
       铁布衫: { slot: 'DEFENSE', style: '防御' },
     },
   }
@@ -169,6 +173,9 @@ it('filters combat slots and confirms an atomic local preset with empty optional
   const before = api.mock.calls.length
   await press('我的斗技')
   await press('攻击')
+  const tiger = wrapper.findAll('.choice h3').find(title => title.text().includes('猛虎拳'))
+  expect(tiger?.get('.ink-icon + .method-element').text()).toBe('攻')
+  expect(wrapper.find('.choice h3 .seal').exists()).toBe(false)
   expect(wrapper.text()).toContain('猛虎拳')
   expect(wrapper.text()).not.toContain('铁布衫')
   await press('保存当前搭配')
@@ -179,6 +186,8 @@ it('filters combat slots and confirms an atomic local preset with empty optional
   expect(api.mock.calls.at(-1)?.slice(0,2)).toEqual(['/arts/equip', { targetCode: '搭配|纳气诀|碎石掌|||' }])
   route.query.target = '猛虎拳'
   await flushPromises()
+  expect(wrapper.get('.manual h3 .ink-icon + .method-element').text()).toBe('攻')
+  expect(wrapper.find('.manual h3 .seal').exists()).toBe(false)
   await press('学习斗技')
   expect(wrapper.text()).toContain('魔兽皮 × 1')
   wrapper.unmount()
