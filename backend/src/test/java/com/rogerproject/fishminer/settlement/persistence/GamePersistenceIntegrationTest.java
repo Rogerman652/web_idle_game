@@ -188,7 +188,7 @@ class GamePersistenceIntegrationTest {
             loaded.stateVersion++;
             repository.save(loaded);
             var paid = repository.find(owner, true);
-            assertEquals(150, paid.coins);
+            assertEquals(1800, paid.coins);
             assertEquals(5, paid.commerce.reputation);
             assertEquals(2, paid.commerce.ledger.size());
         });

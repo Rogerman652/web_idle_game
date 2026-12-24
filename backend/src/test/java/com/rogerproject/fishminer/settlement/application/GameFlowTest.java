@@ -89,7 +89,7 @@ class GameFlowTest {
         var fill = Map.of("action", "market.fill", "target", "BREAK;;凝血草:20:10;200", "quantity", "1");
         var id = UUID.randomUUID();
         var paid = call("estate/action", fill, id, 200);
-        assertEquals("100", paid.at("/data/snapshot/market/coins").asText());
+        assertEquals("3400", paid.at("/data/snapshot/market/coins").asText());
         assertEquals(paid.path("data"), call("estate/action", fill, id, 200).path("data"));
         assertEquals(20, state.discoveries.get("凝血草"));
         assertEquals("TRADE", state.activity.type);

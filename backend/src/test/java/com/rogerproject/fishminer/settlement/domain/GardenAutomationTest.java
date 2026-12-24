@@ -73,6 +73,8 @@ class GardenAutomationTest {
         long end = START + 4 * 2700000;
         var limited = new GameEngine(CONFIG.releases(), () -> 0L, 1, Draw::sample);
         assertTrue(engine.advance(s, end));
+        // 16:40 开始，首轮成熟之前先经过 17:23 的版本切分。
+        assertFalse(limited.advance(batch, end));
         for (int i = 1; i <= 4; i++) {
             assertTrue(engine.advance(split, START + i * 2700000));
             assertEquals(i == 4, limited.advance(batch, end));
@@ -143,10 +145,10 @@ class GardenAutomationTest {
         assertTrue(engine.advance(s, end));
         for (int i = 1; i <= 48; i++) assertTrue(engine.advance(split, START + i * ROUND / 3));
         var limited = new GameEngine(CONFIG.releases(), () -> 0L, 1, Draw::sample);
-        // v21 于 16:40 生效，八小时内除 16 次成熟还会在北京时间零点单独切分一次。
-        for (int i = 1; i <= 17; i++) assertEquals(i == 17, limited.advance(batch, end));
-        // 第 12 轮攒满 60 信誉，后四轮每轮净利从 150 升为 151。
-        assertEquals(12 * 150 + 4 * 151 - 16 * 4, s.coins);
+        // 16 次成熟之外，17:23 切版和北京时间零点各切分一次。
+        for (int i = 1; i <= 18; i++) assertEquals(i == 18, limited.advance(batch, end));
+        // 前两轮在 v21 开轮，第 12 轮攒满 60 信誉，后四轮享受 1% 加成。
+        assertEquals(2 * 150 + 10 * 1800 + 4 * 1818 - 16 * 4, s.coins);
         assertEquals(96L, s.discoveries.get("凝血草"));
         assertEquals(end, s.plots.get("1").plantedAtMs());
         for (var state : List.of(split, batch)) {

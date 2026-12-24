@@ -31,7 +31,7 @@ public final class Garden {
         if (supportsSale(c) && config.has("baseYield") || !supportsSale(c) && !config.has("baseYield"))
             throw new IllegalStateException("灵田产量版本不匹配");
         var prices = config.path("prices");
-        boolean automated = c.path("version").asText().matches("test-v(1[7-9]|2[01])");
+        boolean automated = c.path("version").asText().matches("test-v(1[7-9]|2[0-2])");
         var names = automated ? Set.of(FIELD, ROOM, WELL, PUPPET) : BUILDINGS;
         if (!prices.isObject() || prices.size() != names.size()
                 || automated && prices.path(PUPPET).size() != 2
@@ -61,7 +61,7 @@ public final class Garden {
     }
 
     private static boolean supportsSale(JsonNode config) {
-        return "test-v21".equals(config.path("version").asText());
+        return config.path("version").asText().matches("test-v2[12]");
     }
 
     private static JsonNode baseYield(JsonNode garden, JsonNode tier) {

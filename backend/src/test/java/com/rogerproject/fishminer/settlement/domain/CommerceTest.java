@@ -17,8 +17,74 @@ class CommerceTest {
     final Rules r = new Rules(s, config.version("test-v16"), Draw::sample);
 
     void start(GameState state, String road) {
-        engine.execute(state, "activities/start", JsonNodeFactory.instance.objectNode()
+        start(engine, state, road);
+    }
+
+    void start(GameEngine timeline, GameState state, String road) {
+        timeline.execute(state, "activities/start", JsonNodeFactory.instance.objectNode()
                 .put("type", "TRADE").put("targetCode", road));
+    }
+
+    static final long RELEASE = config.releases().entrySet().stream()
+            .filter(e -> "test-v22".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
+    static final long ROUND = 1_800_000;
+    final GameEngine current = new GameEngine(config.releases().headMap(RELEASE, true), () -> 0L, 5000, Draw::sample);
+
+    @Test void tradeRatesAndScaleBonusInV22() {
+        var state = current.newGame(RELEASE);
+        var rules = new Rules(state, config.version("test-v22"), Draw::sample);
+        var roads = List.of(ROAD, "青山镇 → 黑岩城", "黑岩城 → 加玛圣城", "加玛圣城 → 黑角域", "黑角域 → 迦南学院");
+        long[] hourly = {3600, 5400, 7200, 9600, 12000};
+        int[] principal = {100, 500, 2000, 5000, 10000};
+        for (int i = 0; i < roads.size(); i++) {
+            long period = ROUND << i;
+            assertEquals(new Commerce.Voyage(principal[i], period, hourly[i] * period / 3_600_000, 5 << i),
+                    state.commerce.plan(rules, roads.get(i)));
+        }
+        state.coins = 1100;
+        start(current, state, ROAD);
+        state.commerce.act(rules, "guild.build", "商队规模:2", 1);
+        assertTrue(current.advance(state, RELEASE + ROUND));
+        assertEquals(1800, state.coins);
+        assertEquals(1890, state.commerce.voyage.profit());
+    }
+
+    @Test void v22KeepsInFlightProfitAndRequotesAtExactBoundary() {
+        for (long offset : new long[]{0, ROUND / 2}) {
+            long firstEnd = RELEASE + offset;
+            var whole = current.newGame(firstEnd - ROUND);
+            var split = current.newGame(firstEnd - ROUND);
+            for (var state : List.of(whole, split)) {
+                state.coins = 100;
+                start(current, state, ROAD);
+            }
+            assertTrue(current.advance(split, RELEASE));
+            if (offset > 0) assertEquals(150, split.commerce.voyage.profit());
+            assertTrue(current.advance(split, firstEnd));
+            assertEquals(150, split.coins);
+            assertEquals(1800, split.commerce.voyage.profit());
+            assertTrue(current.advance(split, firstEnd + ROUND));
+            assertTrue(current.advance(whole, firstEnd + ROUND));
+            assertEquals(1950, whole.coins);
+            assertEquals(100, whole.commerce.held());
+            assertEquals(10, whole.commerce.reputation);
+            assertEquals(whole.coins, split.coins);
+            assertEquals(whole.commerce.reputation, split.commerce.reputation);
+            assertEquals(whole.commerce.ledger, split.commerce.ledger);
+        }
+    }
+
+    @Test void lateV21ProcessKeepsCommittedIncomeAndLockedVoyage() {
+        var previous = new GameEngine(config.releases().headMap(RELEASE, false), () -> 0L, 5000, Draw::sample);
+        var state = previous.newGame(RELEASE);
+        state.coins = 100;
+        start(previous, state, ROAD);
+        assertTrue(previous.advance(state, RELEASE + ROUND));
+        assertEquals("test-v21", state.configVersion);
+        assertTrue(current.advance(state, RELEASE + 2 * ROUND));
+        assertEquals("test-v22", state.configVersion);
+        assertEquals(300, state.coins);
+        assertEquals(1800, state.commerce.voyage.profit());
     }
 
     @Test void settlementIsIndependentOfSyncAndRefundsOnlyOnce() {

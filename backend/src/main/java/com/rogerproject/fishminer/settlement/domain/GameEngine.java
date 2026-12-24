@@ -74,7 +74,7 @@ public final class GameEngine {
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
                 || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
                 || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])")
-                || next.matches("test-v(1[3-9]|2[01])") && state.configVersion.matches("test-v([1-9]|1[0-9]|20)")
+                || next.matches("test-v(1[3-9]|2[0-2])") && state.configVersion.matches("test-v([1-9]|1[0-9]|2[01])")
                 && Integer.parseInt(next.substring(6)) > Integer.parseInt(state.configVersion.substring(6));
     }
 
@@ -251,6 +251,10 @@ public final class GameEngine {
                 if (r.c.has("artXp") && before != null && before == s.activity && before.huntRound != null
                         && before.roundNo != previousRound) {
                     before.huntRound = new Hunting(r).plan(before.targetCode);
+                }
+                if ("test-v22".equals(s.configVersion) && before != null && before == s.activity
+                        && "TRADE".equals(before.type) && before.roundNo != previousRound) {
+                    s.commerce.voyage = s.commerce.plan(r, before.targetCode);
                 }
             }
             if (s.activity != null && "HUNTING".equals(s.activity.type) && !r.roundHunt() && r.valid(s.activity)) {
