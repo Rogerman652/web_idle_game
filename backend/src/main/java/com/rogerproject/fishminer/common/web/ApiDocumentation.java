@@ -8,6 +8,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -48,9 +49,15 @@ public class ApiDocumentation {
                 case "/api/characters/me" -> new ObjectSchema().addProperty("snapshot", snapshot(api).nullable(true));
                 case "/api/characters" -> new ObjectSchema().addProperty("created", new BooleanSchema())
                         .addProperty("snapshot", snapshot(api));
-                case "/api/arts/learn", "/api/arts/equip", "/api/game/test-clock" ->
+                case "/api/arts/learn", "/api/arts/equip", "/api/game/test-clock", "/api/combat/tactics" ->
                         new ObjectSchema().addProperty("snapshot", snapshot(api));
+                case "/api/combat/preview" -> new ObjectSchema().addProperty("battle", battleSchema());
+                case "/api/equipment/preview" -> new ObjectSchema()
+                        .addProperty("before", attributes()).addProperty("after", attributes())
+                        .addProperty("huntChanges", new MapSchema().additionalProperties(new ObjectSchema()
+                                .addProperty("before", duelSummary()).addProperty("after", duelSummary())));
                 case "/api/activities/preview" -> productionFields(new ObjectSchema())
+                        .addProperty("battle", battleSchema())
                         .addProperty("periodMs", new IntegerSchema().format("int64"));
                 default -> null;
             };
@@ -93,10 +100,65 @@ public class ApiDocumentation {
                 errors.put("422", "REQUIREMENT_NOT_MET");
                 errors.put("503", "CONFIG_UNAVAILABLE");
             }
+            if (path.equals("/api/combat/preview") || path.equals("/api/combat/tactics")) {
+                var body = new ObjectSchema().addProperty("targetCode", new StringSchema())
+                        .addProperty("type", new StringSchema()._enum(List.of("HUNTING", "SECRET")))
+                        .addProperty("rotation", rotationSchema());
+                body.setAdditionalProperties(false);
+                body.setRequired(List.of("type", "targetCode", "rotation"));
+                var media = new MediaType().schema(body).example(Map.of("type", "HUNTING", "targetCode", "灰狼",
+                        "rotation", List.of(List.of("SKILL", "BLOCK"))));
+                op.getRequestBody().setContent(new Content().addMediaType("application/json", media));
+                errors.put("404", "RESOURCE_NOT_FOUND");
+                errors.put("422", "REQUIREMENT_NOT_MET");
+                errors.put("503", "CONFIG_UNAVAILABLE");
+                if (path.endsWith("/tactics")) {
+                    op.getParameters().stream().filter(p -> "Idempotency-Key".equals(p.getName())).forEach(p -> p.setRequired(true));
+                    errors.put("202", "SETTLING");
+                    errors.put("409", "IDEMPOTENCY_CONFLICT");
+                }
+            }
             errors.put("500", "INTERNAL_ERROR");
             errors.forEach((status, code) -> responses.addApiResponse(status,
                     response(code, new ObjectSchema().nullable(true), code)));
         }));
+    }
+
+    private static Schema<?> rotationSchema() {
+        var code = new StringSchema()._enum(List.of("SKILL", "DEFENSE", "MOVE", "SECRET", "FOCUS", "BLOCK"));
+        return new ArraySchema().maxItems(12).items(new ArraySchema().maxItems(7).items(code))
+                .description("每行一个回合，按行循环。每回合攻击最多两次，其余各一次。");
+    }
+
+    private static Schema<?> duelSchema() {
+        var duel = new ObjectSchema().addProperty("rotation", rotationSchema())
+                .addProperty("outcome", new StringSchema()._enum(List.of("WIN", "DEFEAT", "LIMIT")));
+        for (var key : List.of("method", "style", "targetCode", "enemy")) duel.addProperty(key, new StringSchema());
+        for (var key : List.of("maxHp", "attack", "defense", "enemyMaxHp", "enemyAttack", "armor", "draw",
+                "capacity", "maxTurns", "turnCount", "hp", "enemyHp")) duel.addProperty(key, new IntegerSchema());
+        var step = new ObjectSchema();
+        for (var key : List.of("command", "name", "element", "spent", "effect")) step.addProperty(key, new StringSchema());
+        for (var key : List.of("affinity", "chain", "skipped")) step.addProperty(key, new BooleanSchema());
+        for (var key : List.of("damage", "absorbed", "boostPpm")) step.addProperty(key, new IntegerSchema());
+        var turn = new ObjectSchema().addProperty("steps", new ArraySchema().items(step));
+        for (var key : List.of("incoming", "number", "hp", "enemyHp", "shield", "taken", "blocked", "burn",
+                "armor", "enemyShield", "restored", "enemyRestored")) turn.addProperty(key, new IntegerSchema());
+        for (var key : List.of("intent", "pool", "left", "gathered")) turn.addProperty(key, new StringSchema());
+        turn.addProperty("sealed", new BooleanSchema()).addProperty("enemyFirst", new BooleanSchema());
+        return duel.addProperty("turns", new ArraySchema().items(turn));
+    }
+
+    private static Schema<?> battleSchema() {
+        var action = new ObjectSchema().addProperty("available", new BooleanSchema());
+        for (var key : List.of("code", "name", "element", "effect")) action.addProperty(key, new StringSchema());
+        for (var key : List.of("cost", "limit")) action.addProperty(key, new IntegerSchema());
+        return new ObjectSchema().addProperty("periodMs", new IntegerSchema().format("int64"))
+                .addProperty("costCenti", new IntegerSchema()).addProperty("duel", duelSchema())
+                .addProperty("actions", new ArraySchema().items(action))
+                .addProperty("elements", new ArraySchema().items(new StringSchema()))
+                .addProperty("chainPpm", new IntegerSchema())
+                .addProperty("custom", new BooleanSchema())
+                .addProperty("templates", new MapSchema().additionalProperties(rotationSchema()));
     }
 
     private static Schema<?> snapshot(OpenAPI api) {
@@ -121,7 +183,11 @@ public class ApiDocumentation {
                 .addProperty("settledAtMs", new IntegerSchema().format("int64"))
                 .addProperty("talents", new MapSchema().additionalProperties(new IntegerSchema()))
                 .addProperty("tools", new ArraySchema().items(new StringSchema()))
-                .addProperty("activity", new ObjectSchema().nullable(true))
+                .addProperty("lastBattle", new ObjectSchema().addProperty("atMs", new IntegerSchema().format("int64"))
+                        .addProperty("periodMs", new IntegerSchema()).addProperty("costCenti", new IntegerSchema())
+                        .addProperty("duel", duelSchema()))
+                .addProperty("activity", new ObjectSchema().nullable(true)
+                        .addProperty("huntRound", new ObjectSchema().addProperty("duel", duelSchema())))
                 .addProperty("defaultActivity", new ObjectSchema().nullable(true))
                 .addProperty("availableActivities", activityOptions());
     }
@@ -146,6 +212,8 @@ public class ApiDocumentation {
 
     private static ObjectSchema methodSchema() {
         var method = new ObjectSchema();
+        method.addProperty("combatArt", new ObjectSchema().addProperty("element", new StringSchema())
+                .addProperty("cost", new IntegerSchema()).addProperty("effect", new StringSchema()));
         for (String key : new String[]{"grade","element","style","passive","stage","prerequisite","slot","source"})
             method.addProperty(key, new StringSchema());
         for (String key : new String[]{"learned","available","stageMet"})
@@ -169,9 +237,17 @@ public class ApiDocumentation {
                 .addProperty("skillXpPpm", new IntegerSchema().description("技能经验倍率，百万分值"));
     }
 
+    private static Schema<?> duelSummary() {
+        return new ObjectSchema().addProperty("intent", new StringSchema())
+                .addProperty("outcome", new StringSchema()._enum(List.of("WIN", "DEFEAT", "LIMIT")))
+                .addProperty("turnCount", new IntegerSchema()).addProperty("periodMs", new IntegerSchema())
+                .addProperty("costCenti", new IntegerSchema());
+    }
+
     private static Schema<?> activityOptions() {
         return new ArraySchema().items(productionFields(new ObjectSchema())
-                          .addProperty("actualPeriodMs", new IntegerSchema().format("int64"))
+                        .addProperty("duelSummary", duelSummary())
+                        .addProperty("actualPeriodMs", new IntegerSchema().format("int64"))
                         .addProperty("type", new StringSchema())
                         .addProperty("targetCode", new StringSchema().nullable(true))
                         .addProperty("skill", new StringSchema())

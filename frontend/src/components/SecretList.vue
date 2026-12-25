@@ -34,7 +34,8 @@ const materials = computed(() => zones.value.filter(t =>
   const missing = Math.max(0, z.required - count)
   const progress = same(t, s.value.activity) ? elapsed(s.value, props.now) : 0
   const next = s.value.attributes.secretPeriods?.[t.targetCode!] ?? z.periodMs
-  return { t, z, count, missing, ms: missing ? Math.max(0, z.periodMs - progress) + (missing - 1) * next : 0 }
+  const blocked = !next && missing > (same(t, s.value.activity) ? 1 : 0)
+  return { t, z, count, missing, blocked, ms: missing ? Math.max(0, z.periodMs - progress) + (missing - 1) * next : 0 }
 }))
 const totals = computed(() => Object.entries(temperLabels).map(([key, label]) => {
   const entries = Object.values(s.value.tempering ?? {}).filter(t => t.stat === key)
@@ -70,7 +71,7 @@ const totals = computed(() => Object.entries(temperLabels).map(([key, label]) =>
           <span :class="{ accent: pieces >= 4 }">4 件 · 防御、生命 +15%</span>
           <span :class="{ accent: pieces >= 6 }">6 件 · 战力 +25%</span>
         </div>
-        <RouterLink :to="link(trial)">三元试炼塔 · 最低战力 {{ trial.secret.minimumPower }} · {{ trial.secret.lockReason || '可挑战' }} →</RouterLink>
+        <RouterLink :to="link(trial)">三元试炼塔 · 最低战力 {{ trial.secret.minimumPower }} · {{ trial.secret.lockReason || (trial.secret.periodMs ? '可挑战' : '调整战术') }} →</RouterLink>
       </section>
       <div class="overview">
         <section v-if="goal">
@@ -81,7 +82,8 @@ const totals = computed(() => Object.entries(temperLabels).map(([key, label]) =>
             <RouterLink v-for="row in materials" :key="row.z.material" :to="link(row.t)">
               <ProgressBar :title="row.z.material + (row.missing ? '' : ' · 已集齐')" :value="row.count" :max="row.z.required" />
             </RouterLink>
-            <p v-if="materials.some(row => row.missing)">
+            <p v-if="materials.some(row => row.blocked)" class="danger">部分关卡当前无法获胜，调整战术后再估算剩余时间。</p>
+            <p v-else-if="materials.some(row => row.missing)">
               剩余材料预计需探索 <b>{{ duration(materials.reduce((n, row) => n + row.ms, 0)) }}</b>
               <small>（按当前装备及充足补给估算，不含解锁和收集装备）</small>
             </p>
@@ -103,7 +105,8 @@ const totals = computed(() => Object.entries(temperLabels).map(([key, label]) =>
             :to="link(t)" class="choice" :class="{ running: same(t, s.activity), sealed: !t.unlocked }">
             <div class="split"><strong>{{ t.secret.layer === t.secret.enemy ? t.secret.enemy : t.secret.layer + ' · ' + t.secret.enemy }}</strong></div>
             <small v-if="t.secret.recommendedPower">有效战力 {{ t.secret.effectivePower }} / 推荐 {{ t.secret.recommendedPower }} · 效率 {{ percent(t.secret.efficiencyPpm!) }}</small>
-            <small>{{ t.secret.lockReason || t.secret.requirement + '开启' }} · {{ duration(t.secret.periodMs) }} / 轮</small>
+            <small>{{ t.secret.lockReason || t.secret.requirement + '开启' }} · {{ t.secret.periodMs ? duration(t.secret.periodMs) + ' / 轮' : '无法获胜' }}</small>
+            <small v-if="same(t,s.activity) && s.attributes.secretPeriods?.[t.targetCode!] === 0" class="danger">本轮结束后无法续轮</small>
             <p v-if="t.secret.material">必得 {{ t.secret.material }} ×1</p>
             <p v-if="t.secret.gearChancePpm">{{ t.secret.gear || '随机套装部位' }} · {{ percent(t.secret.gearChancePpm) }}</p>
             <p v-if="t.secret.reward">淬体 · {{ t.secret.reward }}</p>

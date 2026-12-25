@@ -21,6 +21,26 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameConfigTest {
+    @Test void duelRequiresCompleteMovesOpponentsAndLegalTemplates() {
+        var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v23");
+        List<Consumer<ObjectNode>> mutations = List.of(
+                bad -> bad.remove("duel"),
+                bad -> object(bad, "/duel/moves").remove("碎石掌"),
+                bad -> object(bad, "/duel/moves/铁布衫").put("shieldPpm", 0),
+                bad -> object(bad, "/duel/moves/烈火拳").put("element", "未知"),
+                bad -> object(bad, "/duel/opponents").remove("赤焰地窟·核心"),
+                bad -> object(bad, "/duel/opponents/灰狼").putArray("pattern").add("错误意图"),
+                bad -> object(bad, "/duel/opponents/灰狼").put("par", 0),
+                bad -> object(bad, "/duel/commands/SKILL").put("cost", 0),
+                bad -> object(bad, "/duel/templates").putArray("稳进").addArray().add("BLOCK").add("BLOCK"),
+                bad -> object(bad, "/duel").put("maxTurns", 99));
+        for (var mutation : mutations) {
+            var bad = valid.deepCopy();
+            mutation.accept(bad);
+            assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+        }
+    }
+
     private static final Path ROOT = Path.of("../game-config");
     private static final ObjectMapper JSON = new ObjectMapper();
     @TempDir Path directory;

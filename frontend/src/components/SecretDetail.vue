@@ -11,15 +11,16 @@ const amount = (item: string) => Number(owned(props.snapshot.inventory, item))
 <template>
   <section class="work-block">
     <div class="pace">
-      <strong>{{ duration(zone.periodMs) }} / 轮</strong>
-      <span>每轮消耗 {{ zone.costCenti / 100 }} 点补给
+      <strong v-if="zone.periodMs">{{ duration(zone.periodMs) }} / 轮</strong>
+      <strong v-else class="danger">当前搭配无法获胜</strong>
+      <span v-if="zone.periodMs">每轮消耗 {{ zone.costCenti / 100 }} 点补给
         <template v-if="rounds != null"> · 预计可探索 {{ rounds }} 轮</template>
       </span>
       <small>与狩猎共用补给，余额不足时自动使用回血丹。切换放弃未完成的轮次，保底保留。</small>
     </div>
     <section v-if="zone.recommendedPower">
       <h3>有效战力 {{ zone.effectivePower }} · 推荐 {{ zone.recommendedPower }}</h3>
-      <p>下轮探索效率 {{ percent(zone.efficiencyPpm!) }} · 换装后下轮生效</p>
+      <p>下轮战力效率 {{ percent(zone.efficiencyPpm!) }} · 换装后下轮生效</p>
       <p v-if="zone.minimumPower">需穿齐{{ zone.setName }}六件且战力达到 {{ zone.minimumPower }}。卸下套装会中止试炼。</p>
       <p v-if="zone.lockReason" class="danger">{{ zone.lockReason }}</p>
       <RouterLink to="/equipment">查看装备 →</RouterLink>

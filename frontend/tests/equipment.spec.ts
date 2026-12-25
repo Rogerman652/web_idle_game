@@ -50,6 +50,27 @@ it('opens empty slots and filters candidates before equipping a single item', as
   expect(view.find('dialog').exists()).toBe(false)
 })
 
+it('compares the next hunt and distinguishes a lost battle from a zero-second clear', async () => {
+  const { game, view, click, act, query } = setup([sword])
+  const win = { outcome: 'WIN', turnCount: 3, periodMs: 25200, costCenti: 380, intent: '岩甲' }
+  const loss = { ...win, outcome: 'DEFEAT', turnCount: 5, periodMs: 0, costCenti: 0 }
+  game.saved = { ...game.saved!, activity: { type: 'HUNTING', targetCode: '噬铁兽' }, availableActivities: [
+    { type: 'HUNTING', targetCode: '噬铁兽', unlocked: true, inputs: {} },
+    { type: 'SECRET', targetCode: '玄岩古境·外围', unlocked: true, secret: {}, inputs: {} },
+  ] } as Snapshot
+  query.mockResolvedValueOnce({ ...preview,
+    before: { secretPeriods: { '玄岩古境·外围': 690000 } }, after: { secretPeriods: { '玄岩古境·外围': 0 } },
+    huntChanges: { 噬铁兽: { before: win, after: loss } } })
+  await click('武器')
+  await click('预览卸下')
+  expect(view.text()).toContain('当前狩猎将在本轮结算后停止')
+  expect(view.text()).toContain('25.2 秒 · 补给 3.8')
+  expect(view.text()).toContain('换后 · 5 回合落败')
+  expect(view.text()).toContain('00:11:30 → 无法获胜')
+  expect(act).not.toHaveBeenCalled()
+  view.unmount()
+})
+
 it('can remove worn gear without a spare in the legacy layout', async () => {
   const { view, click, act } = setup([sword], true)
   expect(view.findAll('.equipment-grid button')).toHaveLength(8)

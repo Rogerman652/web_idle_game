@@ -904,9 +904,11 @@ class GamePersistenceIntegrationTest {
         });
     }
 
-    @Test
-    void concurrentSecretRoundAndIdleProgressSurviveReload() throws Exception {
-        long cut = config.releases().lastKey();
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"test-v22,4800000", "test-v23,4061539"})
+    void concurrentSecretRoundAndIdleProgressSurviveReload(String version, long period) throws Exception {
+        long cut = config.releases().entrySet().stream()
+                .filter(e -> version.equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
         UUID owner = transactions.execute(tx -> {
             UUID id = player();
             var state = create(id, world);
@@ -928,8 +930,12 @@ class GamePersistenceIntegrationTest {
             transactions.executeWithoutResult(tx -> {
                 var state = repository.find(owner, true);
                 assertEquals(1, state.failures);
-                assertEquals(4800000, state.activity.huntRound.periodMs());
-                assertTrue(engine.advance(state, cut + 4800000));
+                assertEquals(period, state.activity.huntRound.periodMs());
+                if (version.equals("test-v23")) {
+                    // 首轮 5 回合，原战力耗时 × (6 + 5) / (6 + 7)，两次同步只记一次保底。
+                    assertEquals(5, state.activity.huntRound.duel().turnCount());
+                } else assertNull(state.activity.huntRound.duel());
+                assertTrue(engine.advance(state, cut + period));
                 state.stateVersion++;
                 repository.save(state);
             });
@@ -951,6 +957,54 @@ class GamePersistenceIntegrationTest {
             tx.setRollbackOnly();
         });
         transactions.executeWithoutResult(tx -> assertEquals(1, repository.find(owner, true).activity.roundNo));
+    }
+
+    @Test
+    void battlePlanInFlightAndLastVictoryRemainSeparateAcrossRollbackAndWorlds() {
+        var plan = json.createObjectNode().put("type", "HUNTING").put("targetCode", "灰狼");
+        plan.putArray("rotation").addArray().add("SKILL").add("BLOCK");
+        long cut = config.releases().lastKey();
+        UUID owner = transactions.execute(tx -> {
+            UUID id = player(), other = UUID.randomUUID();
+            db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
+            create(id, other);
+            var state = create(id, world);
+            assertTrue(engine.advance(state, cut));
+            state.supplyCenti = 10_000;
+            engine.execute(state, "activities/start", json.createObjectNode().put("type", "HUNTING").put("targetCode", "灰狼"));
+            engine.execute(state, "combat/tactics", plan);
+            state.stateVersion++;
+            repository.save(state);
+            return id;
+        });
+        for (boolean rollback : List.of(true, false)) {
+            transactions.executeWithoutResult(tx -> {
+                var state = repository.find(owner, true);
+                assertEquals(List.of(List.of("SKILL", "BLOCK")), state.battlePlans.get("灰狼"));
+                assertEquals(665, state.activity.huntRound.costCenti());
+                assertNull(state.lastBattle);
+                assertTrue(engine.advance(state, cut + 20_000));
+                assertEquals(380, state.activity.huntRound.costCenti());
+                assertEquals(665, state.lastBattle.costCenti());
+                engine.execute(state, "activities/stop", json.createObjectNode().put("activityId", state.activity.activityId.toString()));
+                state.stateVersion++;
+                repository.save(state);
+                if (rollback) tx.setRollbackOnly();
+            });
+        }
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertNull(state.activity);
+            assertEquals(9335, state.supplyCenti);
+            assertEquals(1, state.wolfKills);
+            assertEquals(cut + 20_000, state.lastBattle.atMs());
+            assertEquals(2, state.lastBattle.duel().turns().size());
+            assertEquals(7, state.lastBattle.duel().turns().getFirst().taken());
+            assertEquals(380, engine.hunt(state).costCenti());
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM activity_state a JOIN game_character c " +
+                    "USING(world_id, character_id) WHERE c.player_id=? AND a.world_id<>? AND a.payload->'duels' IS NOT NULL",
+                    Integer.class, owner, world));
+        });
     }
 
     @Test
@@ -990,6 +1044,8 @@ class GamePersistenceIntegrationTest {
         transactions.executeWithoutResult(tx -> {
             var state = repository.find(owner,true);
             assertEquals(1, state.wolfKills);
+            assertEquals(2, state.lastBattle.duel().turnCount());
+            assertEquals(cut + 20000, state.lastBattle.atMs());
             assertEquals(new Fraction(1,20), state.arts.get("纳气诀").xp);
             assertEquals(9335, state.supplyCenti);
             state.studyBoostMs = new Fraction(54321, 7);

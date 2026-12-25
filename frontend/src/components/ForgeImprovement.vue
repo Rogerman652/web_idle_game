@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SecretComparison from './SecretComparison.vue'
+import HuntComparison from './HuntComparison.vue'
 import { computed, ref, watch } from 'vue'
 import { useGame } from '../store'
 import { battleSlots, equipmentChanges } from '../format'
@@ -100,6 +101,7 @@ async function confirm() {
               <span v-if="enhance">需要炼器 Lv.{{ preview.requiredLevel }}</span>
               <span>计入部位强化后，单件加成 +{{ preview.value }} → +{{ preview.nextValue }}</span>
               <span v-if="item.slot">{{ equipmentChanges(preview) || '取整后角色属性不变' }}</span>
+              <HuntComparison v-if="preview.huntChanges" :changes="preview.huntChanges" />
               <SecretComparison :preview="preview" />
             </div>
             <ProgressBar title="炼器精华（持有 / 所需）" :value="preview.material.owned" :max="preview.material.required" />

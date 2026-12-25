@@ -177,6 +177,9 @@ final class Operations {
         result.put("slot", slot);
         result.put("before", r.attributes());
         result.put("after", dismantle ? r.attributes() : r.attributes(old, equip ? st : null));
+        if (preview && !dismantle && r.c.has("duel")) {
+            result.put("huntChanges", new Hunting(r).compareGear(old, equip ? st : null, r.enhancement(st)));
+        }
         result.put("returns", dismantle ? dismantle(List.of(args), preview) : Map.of());
         if (preview || dismantle) return result;
         if (equip) {
@@ -232,6 +235,9 @@ final class Operations {
         result.put("nextValue", r.contribution(next, nextLevel));
         result.put("before", r.attributes());
         result.put("after", st.slot == null ? result.get("before") : r.attributes(st, next, nextLevel));
+        if (preview && st.slot != null && r.c.has("duel")) {
+            result.put("huntChanges", new Hunting(r).compareGear(st, next, nextLevel));
+        }
         result.put("returns", Map.of());
         if (preview) return result;
 

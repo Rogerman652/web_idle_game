@@ -71,7 +71,8 @@ const effects: Record<string, string> = {
         </div>
       </dl>
     </div>
-    <small v-if="s.hunt" class="muted">狩猎使用攻击力、防御力与生命上限。攻击速度、暴击和闪避仅供旧版参考。</small>
+    <small v-if="s.hunt?.duel" class="muted">每轮以满生命出战，基础每回合吸气 {{ s.hunt.duel.draw }} 枚，受斗气上限影响。临战生命与气池独立，攻击速度、暴击和闪避仅供旧版参考。</small>
+    <small v-else-if="s.hunt" class="muted">狩猎使用攻击力、防御力与生命上限。攻击速度、暴击和闪避仅供旧版参考。</small>
   </GamePanel>
   <GamePanel title="先天天赋">
     <div class="talents">

@@ -12,6 +12,7 @@ import GamePanel from './GamePanel.vue'
 import GameButton from './GameButton.vue'
 import ProgressBar from './ProgressBar.vue'
 import Modal from './Modal.vue'
+import SecretComparison from './SecretComparison.vue'
 import InkIcon from './InkIcon.vue'
 
 const game = useGame()
@@ -115,7 +116,8 @@ function attributeRows(a: Attributes, art: Method['skill']) {
     每分钟修为: a.cultivationPerMinute, 攻击: a.attack, 防御: a.defense,
     生命: a.hp + ' / ' + a.maxHp, 斗气: a.qi + ' / ' + a.maxQi,
     暴击率: percent(a.critChancePpm), 暴击伤害: percent(a.critMultiplierPpm), 闪避率: percent(a.dodgePpm),
-    斗技倍率: percent(art.effectPpm), 斗气消耗: art.cost, 冷却: art.cooldownMs / 1000 + ' 秒',
+    斗技倍率: percent(art.effectPpm),
+    ...(s.value.hunt?.duel ? {} : { 斗气消耗: art.cost, 冷却: art.cooldownMs / 1000 + ' 秒' }),
   }
 }
 const huntTargets = computed(() => (s.value.availableActivities ?? []).filter(t => t.type === 'HUNTING' && t.minStageIndex != null))
@@ -267,6 +269,7 @@ async function confirm() {
             <h3><InkIcon :code="name" /><span class="method-element">{{ m.element }}</span>{{ name }}</h3>
             <small>{{ m.grade }} · {{ m.style }} · {{ m.stage }}</small>
             <p>{{ m.passive }}</p>
+            <small v-if="m.combatArt" class="accent">{{ m.slot ? m.combatArt.element + ' · 耗气 ' + m.combatArt.cost : '主修临战' }} · {{ m.combatArt.effect }}</small>
             <ProgressBar v-if="m.learned && s.arts[name].requiredXp !== '0'" :title="'熟练度 Lv.' + s.arts[name].level"
               :value="s.arts[name].xp" :max="s.arts[name].requiredXp" />
             <small v-if="m.insight?.active" class="accent">感悟已生效</small>
@@ -302,6 +305,9 @@ async function confirm() {
             <small v-if="m.learned && m.nextBonuses[key] !== value"> → 下级 +{{ bonusText(key, m.nextBonuses[key]) }}</small>
           </p>
           <p class="passive">{{ m.passive }}</p>
+          <p v-if="m.combatArt" class="passive">
+            <b>{{ m.slot ? m.combatArt.element + ' · 耗气 ' + m.combatArt.cost : '主修临战' }}</b> · {{ m.combatArt.effect }}
+          </p>
           <p v-if="m.insight" :class="{ accent: m.insight.active }">
             {{ m.insight.active ? '感悟已生效' : '圆满感悟' }} · {{ statNames[m.insight.stat] }} +{{ percent(m.insight.bonusPpm) }}<small v-if="m.slot && s.skillCaps"> · 斗技上限 {{ percent(s.skillCaps[m.insight.stat]) }}</small>
           </p>
@@ -372,9 +378,12 @@ async function confirm() {
         <div v-for="row in comparison" :key="row.key" class="split">
           <span>{{ row.key }}</span><b>{{ row.before }} → {{ row.after }}</b>
         </div>
+        <SecretComparison v-if="selected.combatArt && selected.after" method
+          :preview="{ before: s.attributes, after: selected.after }" />
         <p v-if="s.activity?.huntRound" class="accent">本轮参数已固定，下一轮使用新搭配。<template v-if="!huntTarget || huntTarget === s.activity.targetCode">续航已计入当前轮。</template></p>
         <p>原效果 · {{ catalog[selected.slot ? s.equippedSkills?.[selected.slot] ?? "" : s.equippedMethod]?.passive || "无" }}</p>
         <p>新效果 · {{ selected.passive }}</p>
+        <p v-if="selected.combatArt">临战 · {{ selected.combatArt.effect }}</p>
         <p>换装不恢复生命或斗气，超出新上限的部分会扣除。试炼失格将放弃未完成轮。</p>
       </template>
       <GameButton primary class="wide" :busy="game.busy"

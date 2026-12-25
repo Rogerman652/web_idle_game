@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { battleTime, outcomeLabel } from '../duel'
 import { computed, watch } from 'vue'
 import type { ActivityType, Option } from '../types'
 import { useGame } from '../store'
@@ -32,6 +33,7 @@ const intros: Partial<Record<ActivityType, string>> = {
   <GamePanel :title="forge === '工具' ? '工具升阶' : forge ? '装备打造' : type === 'HUNTING' ? '魔兽山脉' : names[type]">
     <p v-if="forge === '装备'">提高炼器等级可改善装备品质，解锁更高的强化等级。</p>
     <p v-else-if="forge === '工具'">选择下一阶路线。升阶完成后自动生效，同阶只需完成一条路线。</p>
+    <p v-else-if="type === 'HUNTING' && items.some(t => t.duelSummary)">查看魔兽首招，试排战术。未解锁也能试招，不消耗补给。</p>
     <p v-else>{{ intros[type] }}</p>
     <div v-if="!forge && groups.length" class="chips filters">
       <button v-for="name in ['', ...groups]" :key="name" :aria-pressed="group === name"
@@ -85,6 +87,15 @@ const intros: Partial<Record<ActivityType, string>> = {
           <ProductionDifficulty v-if="t.skillTier && t.difficultyTier" :skill="t.skill" :rank="t.skillTier"
             :difficulty="t.difficultyTier" :unlocked="t.unlocked" />
           <p>{{ introduction(t, s) }}</p>
+          <template v-if="t.duelSummary">
+            <div class="split"><span>首招 · {{ t.duelSummary.intent }}</span>
+              <b :class="t.duelSummary.outcome === 'WIN' ? 'accent' : 'danger'">
+                {{ t.duelSummary.turnCount }} 回合{{ outcomeLabel[t.duelSummary.outcome] }}
+              </b>
+            </div>
+            <small v-if="t.duelSummary.periodMs">下轮 {{ battleTime(t.duelSummary.periodMs) }} · 补给 {{ t.duelSummary.costCenti / 100 }} 点</small>
+            <small v-else>当前搭配无法获胜，可调整战术</small>
+          </template>
           <template v-if="t.skill">
             <div class="split"><span>持有 {{ owned(s.inventory, outputOf(t)) }}</span>
               <span>{{ t.actualPeriodMs ? '' : '基础 ' }}{{ seconds(t.actualPeriodMs ?? t.periodMs) }} / 轮</span>
@@ -99,7 +110,7 @@ const intros: Partial<Record<ActivityType, string>> = {
           </template>
           <div class="split choice-foot">
             <b :class="t.maxRounds === '0' && !same(t,s.activity) ? 'danger' : 'accent'">{{ status(s,t) }}</b>
-            <span>查看详情 →</span>
+            <span>{{ t.duelSummary ? '战术与试招' : '查看详情' }} →</span>
           </div>
         </RouterLink>
       </div>

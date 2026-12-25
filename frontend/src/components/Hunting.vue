@@ -28,10 +28,10 @@ const estimate = computed(() => forecast(props.snapshot, props.hunt, props.now, 
       <ProgressBar title="本轮狩猎" :value="progress" :max="current.periodMs"
         :caption="progress >= current.periodMs ? '等待结算' : '剩余 ' + Math.ceil((current.periodMs - progress) / 1000) + ' 秒'" />
       <small>本轮 {{ current.periodMs / 1000 }} 秒，完成扣 {{ current.costCenti / 100 }} 点。换功、换装从下一轮生效。</small>
-      <p v-if="current.methodCode">本轮实战经验归 {{ current.methodCode }}、{{ current.skillCode }}</p>
+      <p v-if="current.methodCode">本轮实战经验归 {{ [current.methodCode, current.skillCode, ...(current.extraSkills ?? [])].join('、') }}</p>
       <p v-else-if="snapshot.studyBoostMs != null">旧版在途轮次，从下一轮开始获得实战经验。</p>
     </div>
-    <div class="stats">
+    <div v-if="hunt.periodMs" class="stats">
       <div><small>预计击杀 / 时</small><strong>{{ estimate.kills }} 只</strong></div>
       <div><small>折合耗丹 / 时</small><strong>{{ estimate.doses }} 颗</strong></div>
       <div><small>预计续航</small><strong>{{ estimate.time }}</strong></div>
@@ -46,9 +46,12 @@ const estimate = computed(() => forecast(props.snapshot, props.hunt, props.now, 
       高级恢复丹需在<RouterLink to="/inventory">背包</RouterLink>主动转为补给，未使用的丹药可留作进阶。
     </p>
     <p>每颗 {{ (snapshot.pillCenti ?? 0) / 100 }} 点，可完成 {{ estimate.rounds }} 轮。补给不足自动停止狩猎。</p>
-    <h3>{{ current ? '下一轮起' : '当前搭配' }} · {{ hunt.periodMs / 1000 }} 秒 / 只</h3>
-    <p>{{ snapshot.equippedSkill }} Lv.{{ snapshot.arts[snapshot.equippedSkill].level }} 常驻 · 每只消耗
-      {{ hunt.costCenti / 100 }} 点补给，获得 {{ rounded(hunt.rewardPpm / 1e6) }} 修为</p>
+    <template v-if="hunt.periodMs">
+      <h3>{{ current ? '下一轮起' : '当前搭配' }} · {{ hunt.periodMs / 1000 }} 秒 / 只</h3>
+      <p>{{ snapshot.equippedSkill }} Lv.{{ snapshot.arts[snapshot.equippedSkill].level }} {{ hunt.duel ? '攻击斗技' : '常驻' }} · 每只消耗
+        {{ hunt.costCenti / 100 }} 点补给，获得 {{ rounded(hunt.rewardPpm / 1e6) }} 修为</p>
+    </template>
+    <p v-else class="danger">{{ current ? '本轮结算后将停止狩猎。' : '' }}当前搭配无法获胜，调整战术或装备后再试。</p>
     <p v-for="(drop,name) in hunt.pages" :key="name" class="accent">
       {{ name }} · 累计每 {{ drop.interval }} 只必得一张，每只另有 {{ percent(drop.chancePpm) }} 掉落一张
     </p>

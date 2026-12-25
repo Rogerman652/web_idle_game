@@ -1,0 +1,71 @@
+{
+  "version": "test-v23",
+  "profile": "test",
+  "effectiveAt": "2026-12-25T17:00:00Z",
+  "files": [
+    {
+      "path": "arts.json",
+      "sha256": "8db0f4aa05f16ffced9809e2d1032ad3104d9dcc001cccfeb03a042c0b25c044"
+    },
+    {
+      "path": "book.json",
+      "sha256": "8585a90b7fa10e011605abc42352cf138cd320cbc39c460b0b8ae0271286eb68"
+    },
+    {
+      "path": "character.json",
+      "sha256": "d2a76538595c55323881c35061c74128d0467f204f20716bf76098f9f99d9a56"
+    },
+    {
+      "path": "combat.json",
+      "sha256": "254e98dcbcadd0108f376a8ffec8074f5839024fd50d3a856ad5606c5223ebb9"
+    },
+    {
+      "path": "difficulty.json",
+      "sha256": "849bf438fcf6de510f0127ae5be0c48ebccac1be49091c978ff705dd1a9bb72b"
+    },
+    {
+      "path": "equipment.json",
+      "sha256": "226b4beb4629bdbbdf812c1e175af1f1a6be56297feb6d69867f07f3079fcd03"
+    },
+    {
+      "path": "garden.json",
+      "sha256": "c4135dc9e2d90420d56b277433a9fada08f5f6e9798981a1392febd9ac3c1967"
+    },
+    {
+      "path": "gathering.json",
+      "sha256": "2ef6556ad58fbe510453953a7b93dddec9056a504488b79c41cf9445d0889f49"
+    },
+    {
+      "path": "growth.json",
+      "sha256": "4ecb11bc39d7e17f5c075355fa3e77edbd6f533b70827e5e8076272dc2f52c40"
+    },
+    {
+      "path": "items.json",
+      "sha256": "6604bfb7dce13042813f4193603d807014a65e0f9ff69e59103d81fe08aba83c"
+    },
+    {
+      "path": "market.json",
+      "sha256": "b6e3e37b1e63aa973963e6b36fffd4c5bc540f5b335474b29e778c11002498d5"
+    },
+    {
+      "path": "recipes.json",
+      "sha256": "e599d4226b2fceecda8b8133bfaf80d95309f2f1c17d69c396d3250dec01fcef"
+    },
+    {
+      "path": "secrets.json",
+      "sha256": "85b5d864f1ecc0f7ec425bd973a96714fa3239f7abe93c9395c4ff9f9dc716e4"
+    },
+    {
+      "path": "stages.json",
+      "sha256": "e5a329ad1518521471df4ab374347818466b4ca15d6512a3da62c997b08723c4"
+    },
+    {
+      "path": "commerce.json",
+      "sha256": "c0a8b5d783c12d5bd2c5fc7f2ddb8a57ff709e1ec6557b5fe91775feeec345a6"
+    },
+    {
+      "path": "duel.json",
+      "sha256": "b5773e407149ff150759aa35a2856d60a388f6586dd7af577ac221720a25c7e9"
+    }
+  ]
+}

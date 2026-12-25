@@ -241,6 +241,33 @@ public class GameController {
         return attempt("breakthrough/cancel", body, key);
     }
 
+    @PostMapping("/combat/preview")
+    @Operation(summary = "只读试招", description = "基于已提交搭配逐回合推演，不开始活动或结算。")
+    public ResponseEntity<ApiResponse> battlePreview(@RequestBody JsonNode body) {
+        tactics(body);
+        return Api.ok(service.query(Api.playerId(), "combat/preview", body));
+    }
+
+    @PostMapping("/combat/tactics")
+    @Operation(summary = "按魔兽或秘境目标保存战术", description = "下一轮起生效。空数组恢复稳进，空行表示只普攻。")
+    public ResponseEntity<ApiResponse> battleTactics(@RequestBody JsonNode body,
+                                                     @RequestHeader(value=KEY, required=false) String key) {
+        tactics(body);
+        return command("combat/tactics", body, Api.requestId(key));
+    }
+
+    private static void tactics(JsonNode body) {
+        only(body, "type", "targetCode", "rotation");
+        oneOf(body, "type", "HUNTING", "SECRET");
+        string(body, "targetCode");
+        var rotation = body.path("rotation");
+        if (!rotation.isArray() || rotation.size() > 12) throw invalid("rotation");
+        for (var row : rotation) {
+            if (!row.isArray() || row.size() > 7) throw invalid("rotation");
+            for (var code : row) if (!code.isTextual()) throw invalid("rotation");
+        }
+    }
+
     @PostMapping("/combat/settings")
     @Operation(summary = "调整回血、回气阈值与缺药策略")
     public ResponseEntity<ApiResponse> settings(@RequestBody JsonNode body,

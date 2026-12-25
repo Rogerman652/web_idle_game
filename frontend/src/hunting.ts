@@ -1,4 +1,5 @@
 import { duration, owned } from './format'
+import { battleTime, outcomeLabel } from './duel'
 import type { HuntRound, Snapshot } from './types'
 
 type HuntState = Pick<Snapshot, 'activity' | 'inventory' | 'settledAtMs' | 'pillCenti' | 'supplyCenti'>
@@ -18,9 +19,10 @@ export function forecast(s: HuntState, plan: HuntRound, now = s.settledAtMs, tar
   const pill = s.pillCenti
   if (!pill || s.supplyCenti == null) throw new Error('狩猎快照缺少补给数据')
   const supply = BigInt(pills) * BigInt(pill) + BigInt(s.supplyCenti) - BigInt(current?.costCenti ?? 0)
-  const rounds = supply / BigInt(plan.costCenti)
+  // 失利时新轮没有报价。已锁定的一轮仍照常结算。
+  const rounds = plan.costCenti > 0 && supply > 0 ? supply / BigInt(plan.costCenti) : 0n
   const remaining = (current?.periodMs ?? 0) - (current ? elapsed(s, now) : 0)
-  const kills = 3600000 / plan.periodMs
+  const kills = plan.periodMs > 0 ? 3600000 / plan.periodMs : 0
   const base = { ...plan.drops }
   if (plan.extraHidePpm) base.魔兽皮 ??= 0
   const drops = Object.entries(base).map(([name, rate]) => ({
@@ -37,6 +39,11 @@ export function huntComparison(s: HuntState, before: HuntRound, after: HuntRound
   function metrics(plan: HuntRound) {
     const f = forecast(s, plan, s.settledAtMs, target)
     const rows: Record<string, string> = {
+      ...(plan.duel ? {
+        战况: plan.duel.turnCount + ' 回合' + outcomeLabel[plan.duel.outcome],
+        单轮耗时: battleTime(plan.periodMs),
+        单轮补给: plan.costCenti ? plan.costCenti / 100 + ' 点' : '—',
+      } : {}),
       '击杀 / 时': String(f.kills), '耗丹 / 时': String(f.doses), 预计续航: f.time,
     }
     for (const drop of f.drops) rows[drop.name + ' / 时'] = String(drop.expected)

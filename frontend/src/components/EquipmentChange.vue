@@ -5,6 +5,7 @@ import { useGame } from '../store'
 import type { EquipmentPreview, Item } from '../types'
 import GameButton from './GameButton.vue'
 import SecretComparison from './SecretComparison.vue'
+import HuntComparison from './HuntComparison.vue'
 
 const game = useGame()
 const emit = defineEmits<{ changed: [] }>()
@@ -52,6 +53,7 @@ async function confirmChange() {
   <div v-if="preview && selected" class="work-block">
     <h3>{{ preview.slot }} · {{ verb }} {{ selected.quality }} {{ selected.name }}</h3>
     <p>{{ equipmentChanges(preview) || '战斗属性不变' }}</p>
+    <HuntComparison v-if="preview.huntChanges" :changes="preview.huntChanges" />
     <SecretComparison :preview="preview" />
     <GameButton primary :disabled="game.locked" @click="confirmChange">确认{{ verb }}</GameButton>
   </div>

@@ -106,9 +106,11 @@ final class CombatRating {
         result.put("gearPower", power - naked.power(MissingNode.getInstance()));
         result.put("sets", sets);
         Map<String,Long> periods = new LinkedHashMap<>();
+        var hunt = new Hunting(rules);
         for (var entry : rules.c.path("secrets").properties()) {
             var zone = entry.getValue();
-            if (zone.has("recommendedPower")) periods.put(entry.getKey(), period(zone, efficiency(zone)));
+            if (rules.c.has("duel")) periods.put(entry.getKey(), hunt.projectedPeriod(entry.getKey(), this));
+            else if (zone.has("recommendedPower")) periods.put(entry.getKey(), period(zone, efficiency(zone)));
         }
         result.put("secretPeriods", periods);
         result.put("exploreSpeed", fixed("exploreSpeed"));

@@ -45,6 +45,7 @@ final class GameView {
                 "stopOnMissing", state.stopOnMissing, "skillReadyAtMs", deadline(state.skillReadyAtMs),
                 "medicineReadyAtMs", deadline(state.potionReadyAtMs)));
         result.putAll(engine.estate(state));
+        if (state.lastBattle != null) result.put("lastBattle", state.lastBattle);
         if (config.has("artCurves")) result.put("equippedSkills", state.equippedSkills);
         if (config.has("skillCaps")) result.put("skillCaps", config.path("skillCaps"));
         if (testClockEnabled) {
@@ -131,6 +132,7 @@ final class GameView {
             option.put("unlocked", state.stageIndex >= min);
         }
         if ("SECRET".equals(type)) option.putAll(engine.secretSummary(state, new GameState.Target(type, key)));
+        if ("HUNTING".equals(type) && config.has("duel")) option.put("duelSummary", engine.huntSummary(state, key));
         return option;
     }
 

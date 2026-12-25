@@ -153,6 +153,7 @@ final class Methods {
                 if (def.has("achievement")) row.put("kills", kills(def));
             }
             row.put("passive", def.path("description").asText());
+            if (r.c.has("duel")) row.put("combatArt", BattleTactics.art(r.c, name));
             row.put("learned", learned);
             row.put("available", !learned && req.rejection(kills(def)).isEmpty());
             row.put("stage", req.stage());
@@ -176,7 +177,7 @@ final class Methods {
             row.put("bonuses", bonuses(preview, def, level));
             row.put("nextBonuses", bonuses(preview, def, next));
             row.put("after", learned ? preview.attributes() : null);
-            if (r.roundHunt()) row.put("hunt", learned ? new Hunting(preview).plan("灰狼") : null);
+            if (r.roundHunt()) row.put("hunt", learned ? new Hunting(preview).estimate("灰狼") : null);
             row.put("skill", preview.skill());
             result.put(name, row);
         }

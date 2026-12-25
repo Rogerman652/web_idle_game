@@ -91,6 +91,7 @@ interface ProductionFields {
   skillXpPpm?: number
 }
 export interface Option extends Target, ProductionFields {
+  duelSummary?: import('./duel').DuelSummary
   toolUpgrade?: {
     current: string
     currentTier: number
@@ -117,6 +118,7 @@ export interface Option extends Target, ProductionFields {
   unlocked: boolean
 }
 export interface HuntRound {
+  duel?: import('./duel').DuelReport | null
   methodCode?: string
   skillCode?: string
   extraSkills?: string[]
@@ -188,6 +190,7 @@ export interface Item {
 }
 export type InsightStat = 'cultivation' | 'attack' | 'defense' | 'maxHp' | 'speedPpm' | 'coreBonusPpm' | 'practicePpm'
 export interface Method {
+  combatArt?: import('./duel').CombatArt
   slot?: string
   effects?: Record<string, number>
   source?: string
@@ -216,6 +219,7 @@ export interface Method {
   skill: Pick<Art, 'effectPpm' | 'cost' | 'cooldownMs'>
 }
 export interface Snapshot {
+  lastBattle?: import('./duel').CompletedBattle
   book?: import('./pages/CollectionBook.vue').BookView
   commerce?: import('./pages/Commerce.vue').CommerceView
   market?: import('./pages/Market.vue').MarketView
@@ -295,6 +299,7 @@ export interface DismantleItem {
   quantity: string
 }
 export interface EquipmentPreview {
+  huntChanges?: Record<string, { before: import('./duel').DuelSummary; after: import('./duel').DuelSummary }>
   stackId: string
   slot: string
   before: Attributes
@@ -314,6 +319,7 @@ export interface ImprovementPreview extends EquipmentPreview {
   material: Material
 }
 export interface Preview extends Target, ProductionFields {
+  battle?: import('./duel').BattlePreview
   secret?: Secret
   masteryRewards?: { level: number; effect: string }[]
   masterySpeedPpm?: number

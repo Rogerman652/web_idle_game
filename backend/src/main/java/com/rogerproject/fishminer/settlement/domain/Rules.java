@@ -353,7 +353,9 @@ final class Rules {
         if ("TRADE".equals(t.type)) return s.commerce.reason(this, t);
         if (usesHuntRound(t)) {
             var hunt = new Hunting(this);
-            var round = same(t) ? s.activity.huntRound : hunt.plan(t.targetCode);
+            var round = same(t) ? s.activity.huntRound : hunt.estimate(t.targetCode);
+            if (!round.winnable()) return "LIMIT".equals(round.duel().outcome())
+                    ? "回合耗尽，调整战术后再战" : "预计战败，请调整战术或装备";
             if (!hunt.available(round)) return "SECRET".equals(t.type) ? "缺药停探：回血丹" : "缺药停战：回血丹";
         }
         if (periodic(t)) {
@@ -431,6 +433,7 @@ final class Rules {
         if ("TRADE".equals(a.type)) s.commerce.refund(this);
         var def = s.defaultActivity;
         boolean restart = auto && def != null && !same(def) && reason(def).isEmpty()
+                && !(c.has("duel") && usesHuntRound(a) && usesHuntRound(def))
                 && !(a.type.equals("HUNTING") && def.type.equals("HUNTING"));
         segment(s.settledAtMs, s.settledAtMs).stopReason = cause;
         s.activity = null;

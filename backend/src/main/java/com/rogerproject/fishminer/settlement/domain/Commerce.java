@@ -44,7 +44,7 @@ public final class Commerce {
                 check(route.path(key).isInt() && route.path(key).asInt() > 0);
             check(route.path("reputation").asInt(-1) >= 0);
         }
-        check(c.has("guild") == !version.equals("test-v14") && c.has("projects") == version.matches("test-v(1[6-9]|2[0-2])"));
+        check(c.has("guild") == !version.equals("test-v14") && c.has("projects") == version.matches("test-v(1[6-9]|2[0-4])"));
         if (c.has("guild")) {
             var g = c.path("guild");
             check(g.path("thresholds").size() == 10 && g.path("titles").size() == 10

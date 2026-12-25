@@ -74,7 +74,7 @@ public final class GameEngine {
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
                 || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
                 || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])")
-                || next.matches("test-v(1[3-9]|2[0-2])") && state.configVersion.matches("test-v([1-9]|1[0-9]|2[01])")
+                || next.matches("test-v(1[3-9]|2[0-4])") && state.configVersion.matches("test-v([1-9]|1[0-9]|2[0-3])")
                 && Integer.parseInt(next.substring(6)) > Integer.parseInt(state.configVersion.substring(6));
     }
 
@@ -127,7 +127,7 @@ public final class GameEngine {
 
     public GameState.HuntRound hunt(GameState s) {
         var r = rules(s);
-        return r.roundHunt() ? new Hunting(r).plan("灰狼") : null;
+        return r.roundHunt() ? new Hunting(r).estimate("灰狼") : null;
     }
 
     private static GameRejection unavailable() {
@@ -188,10 +188,15 @@ public final class GameEngine {
 
     public Map<String,Long> insights(GameState s) { return rules(s).insights(); }
 
+    public DuelReport.Summary huntSummary(GameState s, String name) {
+        var r = rules(s);
+        return new Hunting(r).summary(name, r.rating());
+    }
+
     public Map<String,Object> secretSummary(GameState s, GameState.Target target) {
         var r = rules(s);
         var hunt = new Hunting(r);
-        var round = r.same(target) ? s.activity.huntRound : hunt.plan(target.targetCode);
+        var round = r.same(target) ? s.activity.huntRound : hunt.estimate(target.targetCode);
         return Map.of("unlocked", r.unlocked(target), "secret", hunt.secretDetails(target.targetCode, round));
     }
 
@@ -275,12 +280,14 @@ public final class GameEngine {
     public Map<String,Object> execute(GameState s, String action, JsonNode args) {
         Rules r = rules(s);
         if (action.equals("activities/preview")) return r.preview(r.target(args));
+        if (action.equals("combat/preview")) return BattleTactics.process(r, args, false);
         if (action.equals("equipment/preview")) return new Operations(r).gear(args, args.path("action").asText(), true);
         if (action.equals("equipment/dismantle-batch/preview"))
             return Map.of("returns", new Operations(r).dismantle(args.path("items"), true));
         if (s.catchupTargetAtMs != null) throw new GameRejection("SETTLING", "仍在结算");
         if (action.startsWith("breakthrough/")) return new Operations(r).breakthrough(action, args);
         switch (action) {
+            case "combat/tactics" -> { return BattleTactics.process(r, args, true); }
             case "estate/action" -> {
                 if (!r.c.has("book")) throw rejected("当前版本尚未开放");
                 String op = args.path("action").asText(), target = args.path("target").asText();

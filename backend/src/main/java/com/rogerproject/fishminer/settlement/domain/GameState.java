@@ -9,6 +9,8 @@ public final class GameState {
     public String equippedMethod = "纳气诀";
     public Map<String,String> equippedSkills = new TreeMap<>(Map.of("SKILL", "碎石掌"));
     public long wolfKills, supplyCenti;
+    public Map<String,List<List<String>>> battlePlans = new TreeMap<>();
+    public DuelReport.Completed lastBattle;
     public long coins;
     public Commerce commerce = new Commerce();
     public String title = "";
@@ -81,7 +83,15 @@ public final class GameState {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record HuntRound(long periodMs, long costCenti, long rewardPpm,
                             Map<String,Long> drops, long extraHidePpm, String methodCode, String skillCode, boolean gearRoll,
-                            List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages) {
+                            List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages, DuelReport duel) {
+        public boolean winnable() { return duel == null || duel.won(); }
+
+        public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
+                         long extraHidePpm, String methodCode, String skillCode, boolean gearRoll,
+                         List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages) {
+            this(periodMs, costCenti, rewardPpm, drops, extraHidePpm, methodCode, skillCode,
+                    gearRoll, extraSkills, practicePpm, pages, null);
+        }
         public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
                          long extraHidePpm, String methodCode, String skillCode, boolean gearRoll) {
             this(periodMs, costCenti, rewardPpm, drops, extraHidePpm, methodCode, skillCode, gearRoll, null, 0, null);

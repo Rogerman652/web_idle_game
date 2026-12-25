@@ -75,6 +75,50 @@ class GameFlowTest {
         return call("game/sync", Map.of(), null, 200).path("data");
     }
 
+    @Test void previewDoesNotAdvanceAndTacticsReplayDoesNotChangeASecondTime() throws Exception {
+        now = CONFIG.releases().lastKey();
+        sync();
+        var plan = Map.of("type", "HUNTING", "targetCode", "灰狼", "rotation", List.of(List.of("SKILL", "BLOCK")));
+        long version = state.stateVersion;
+        long settled = state.settledAtMs;
+        now += 2_000;
+        var preview = call("combat/preview", plan, null, 200).at("/data/battle");
+        assertEquals(380, preview.path("costCenti").asLong());
+        assertEquals(2, preview.at("/duel/turns").size());
+        assertEquals(6, preview.path("actions").size());
+        assertFalse(preview.toString().contains("seed"));
+        assertEquals(version, state.stateVersion);
+        assertEquals(settled, state.settledAtMs);
+        assertTrue(state.battlePlans.isEmpty());
+        call("combat/tactics", plan, null, 400);
+        var key = UUID.randomUUID();
+        var saved = call("combat/tactics", plan, key, 200).path("data");
+        assertEquals(now, state.settledAtMs);
+        assertEquals(380, saved.at("/snapshot/hunt/costCenti").asLong());
+        assertTrue(saved.at("/snapshot/methodCatalog/碎石掌/combatArt/effect").asText().contains("护甲"));
+        var reset = Map.of("type", "HUNTING", "targetCode", "灰狼", "rotation", List.of());
+        call("combat/tactics", reset, key, 409);
+        action("combat/tactics", reset);
+        assertEquals(saved, call("combat/tactics", plan, key, 200).path("data"));
+        assertTrue(state.battlePlans.isEmpty());
+        assertNull(state.activity);
+    }
+
+    @Test void forgedDamageAndUnknownCommandsNeverBecomePlans() throws Exception {
+        now = CONFIG.releases().lastKey();
+        sync();
+        for (var path : List.of("combat/preview", "combat/tactics")) {
+            for (Object rotation : List.of("SKILL", List.of("SKILL"), List.of(List.of(3)),
+                    List.of(List.of("SKILL", "SKILL", "SKILL")), List.of(List.of("NONE")),
+                    List.of(List.of("FOCUS", "FOCUS")), Collections.nCopies(13, List.of()))) {
+                call(path, Map.of("type", "HUNTING", "targetCode", "灰狼", "rotation", rotation), UUID.randomUUID(), 400);
+            }
+            call(path, Map.of("type", "HUNTING", "targetCode", "灰狼", "rotation", List.of(), "hp", 0), UUID.randomUUID(), 400);
+            call(path, Map.of("type", "SECRET", "targetCode", "灰狼", "rotation", List.of()), UUID.randomUUID(), 400);
+        }
+        assertTrue(state.battlePlans.isEmpty());
+    }
+
     @Test
     void tradeApiAndFillReplayKeepTheSameBalance() throws Exception {
         now = CONFIG.releases().lastKey();

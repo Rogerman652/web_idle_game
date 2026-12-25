@@ -12,11 +12,12 @@ import { introduction, outputOf, requirement, seconds, sourceOf } from '../activ
 import { elapsed } from '../hunting'
 import { link } from '../navigation'
 import type { ActivityType, Preview } from '../types'
-import { names, target, label, percent, owned, same } from '../format'
+import { names, target, percent, owned, same } from '../format'
 import GamePanel from '../components/GamePanel.vue'
 import ProgressBar from '../components/ProgressBar.vue'
 import CultivationGrowth from '../components/CultivationGrowth.vue'
-import GameButton from '../components/GameButton.vue'
+import ActivityControls from '../components/ActivityControls.vue'
+import BattlePlanner from '../components/BattlePlanner.vue'
 import MethodLibrary from '../components/MethodLibrary.vue'
 import Hunting from '../components/Hunting.vue'
 import Battle from '../components/Battle.vue'
@@ -50,6 +51,8 @@ const active = computed(() => selected.value && same(selected.value, s.value.act
 const tool = computed(() => s.value.inventory.find(i => i.category === '工具' && i.slot === selected.value?.skill))
 const source = (code: string) => sourceOf(s.value, code)
 const preview = ref<Preview>()
+const editingTactics = ref(false)
+const previewKey = computed(() => [s.value.worldCode, s.value.characterId, props.type, selected.value?.targetCode].join('/'))
 const failed = ref(false)
 const retry = ref(0)
 const hunt = computed(() => selected.value?.minStageIndex == null ? s.value.hunt : preview.value?.hunt)
@@ -63,16 +66,19 @@ const savedMaterials = computed(() => {
 const round = computed(() => elapsed(s.value, props.now))
 const quantity = computed(() => preview.value?.baseQuantity ?? selected.value?.quantity ?? 0)
 watch(
-  [() => selected.value?.targetCode, () => s.value.stateVersion, retry],
+  [previewKey, () => s.value.stateVersion, retry],
   async ([code], previous, onCleanup) => {
     let stale = false
     onCleanup(() => { stale = true })
-    if (code !== previous?.[0]) preview.value = undefined
+    if (code !== previous?.[0]) {
+      preview.value = undefined
+      editingTactics.value = false
+    }
     failed.value = false
     if (library.value || !selected.value) return
     const data = await game.query<Preview>('/activities/preview', target(selected.value))
     if (!stale) {
-      preview.value = data
+      if (data || !preview.value?.battle) preview.value = data
       failed.value = !data
     }
   },
@@ -83,10 +89,10 @@ const verb = computed(() => {
   if (props.type !== 'CRAFTING') return names[props.type]
   return selected.value?.skill === '炼器' ? '锻造' : selected.value?.skill === '炼丹' ? '炼制' : '加工'
 })
-async function start() {
-  if (!selected.value || !preview.value?.available) return
-  const choice = target(selected.value)
-  if (await game.act('/activities/start', choice)) game.notice = '已开始' + label(choice)
+function tacticsSaved() {
+  editingTactics.value = false
+  // 保存快照已触发 stateVersion 监听，清掉旧报价并等同一次详情读取。
+  preview.value = undefined
 }
 </script>
 <template>
@@ -129,12 +135,18 @@ async function start() {
         <p v-if="art.cost">斗气消耗 {{ art.cost }} · 冷却 {{ art.cooldownMs / 1000 }} 秒</p>
         <p>参悟占用挂机位置。</p>
       </template>
-      <template v-if="type === 'HUNTING'">
+      <BattlePlanner v-if="preview?.battle && selected.targetCode" :key="previewKey"
+        :snapshot="s" :type="type" :target-code="selected.targetCode" :plan="preview.battle" :now="now"
+        @editing="editingTactics = $event" @saved="tacticsSaved">
+        <ActivityControls :active="active" :selected="selected" :preview="preview" :verb="verb"
+          :back="back" :failed="failed" @retry="retry++" />
+      </BattlePlanner>
+      <template v-if="type === 'HUNTING' && !editingTactics">
         <Hunting v-if="hunt" :snapshot="s" :hunt="hunt" :monster="preview?.monster ?? s.monster" :now="now" />
         <Battle v-else-if="!s.hunt" :now="now" />
       </template>
-      <SecretDetail v-if="selected.secret" :snapshot="s" :zone="preview?.secret ?? selected.secret" :rounds="preview?.maxRounds" />
-      <div v-if="!alreadyUpgraded" :class="{ 'work-grid': production && preview && !(active && upgrade) }">
+      <SecretDetail v-if="selected.secret && !editingTactics" :snapshot="s" :zone="preview?.secret ?? selected.secret" :rounds="preview?.maxRounds" />
+      <div v-if="!alreadyUpgraded && !editingTactics" :class="{ 'work-grid': production && preview && !(active && upgrade) }">
         <div v-if="upgrade && !active" class="work-block">
           <h3>{{ upgrade.current }} → {{ outputOf(selected) }}</h3>
           <p>{{ selected.slot }}速度　+{{ percent(currentTool?.speedPpm ?? 0) }} → +{{ percent(upgrade.speedPpm) }}</p>
@@ -197,22 +209,8 @@ async function start() {
               <span>已节省{{ row.code }}</span><b>{{ row.quantity }}</b>
             </div>
           </template>
-          <template v-if="preview && !(upgrade && active)">
-            <p v-if="!preview.available" class="danger">{{ preview.reason }}</p>
-            <p v-for="m in preview.missing" :key="m.itemCode" class="danger">{{ m.itemCode }} 还缺 {{ m.shortage }}</p>
-            <p v-if="!active && s.activity">切换后会放弃{{ label(s.activity) }}未完成的轮次，已入账收益保留。</p>
-            <small>自然结束后 · {{ s.defaultActivity ? label(s.defaultActivity) : '空闲' }}。同目标或条件不足时空闲。</small>
-          </template>
-          <button v-else-if="failed && !active" @click="retry++">重新读取详情</button>
-          <p v-else-if="!active">等待读取目标详情…</p>
-          <div v-if="active || preview" class="work-actions">
-            <GameButton v-if="active" danger :busy="game.busy" :disabled="game.locked"
-              @click="game.act('/activities/stop', { activityId: active.activityId })">停止{{ verb }}</GameButton>
-            <GameButton v-else primary :busy="game.busy" :disabled="game.locked || !preview?.available" @click="start">
-              {{ upgrade ? '开始升阶' : (s.activity ? '切换到' : '开始') + verb + (selected.targetCode ?? '') }}
-            </GameButton>
-            <RouterLink v-if="type !== 'CULTIVATION'" :to="back">返回列表</RouterLink>
-          </div>
+          <ActivityControls v-if="!preview?.battle" :active="active" :selected="selected" :preview="preview"
+            :verb="verb" :back="back" :failed="failed" @retry="retry++" />
         </div>
       </div>
     </template>

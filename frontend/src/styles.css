@@ -198,6 +198,9 @@ dialog,
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.split > button.text {
+  min-width: 44px;
+}
 [role='alert'],
 .danger {
   color: var(--red);
@@ -897,7 +900,7 @@ details {
 .pace strong { font-size: 22px; color: var(--accent); }
 .work-actions { margin-top: 8px; }
 .work-actions button { flex: 1; }
-.work-actions a { flex: none; }
+.work-actions a { flex: none; display: inline-flex; align-items: center; min-height: 44px; }
 @container (max-width: 710px) {
   .work-grid { grid-template-columns: minmax(0, 1fr); }
   .work-grid > :last-child { grid-row: 1; }

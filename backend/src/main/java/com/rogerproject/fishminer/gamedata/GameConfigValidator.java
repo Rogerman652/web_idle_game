@@ -22,7 +22,9 @@ final class GameConfigValidator {
 
     static void check(JsonNode root) {
         checkCharacter(root);
-        if (Set.of("test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20", "test-v21", "test-v22").contains(root.path("version").asText())) {
+        if (Set.of("test-v23", "test-v24").contains(root.path("version").asText())) DuelConfigValidator.check(root);
+        else require(!root.has("duel"), "历史版本不支持回合战");
+        if (Set.of("test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20", "test-v21", "test-v22", "test-v23", "test-v24").contains(root.path("version").asText())) {
             Market.validate(root);
             Garden.validate(root);
             CollectionBook.validate(root);
@@ -251,7 +253,7 @@ final class GameConfigValidator {
     }
 
     private static boolean secretVersion(JsonNode root) {
-        return Set.of("test-v10", "test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20", "test-v21", "test-v22").contains(root.path("version").asText());
+        return Set.of("test-v10", "test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20", "test-v21", "test-v22", "test-v23", "test-v24").contains(root.path("version").asText());
     }
 
     private static boolean difficulty(JsonNode root) {
@@ -420,7 +422,7 @@ final class GameConfigValidator {
         }
         require(slots.equals(count == 37 ? Map.of("SKILL",16,"DEFENSE",8)
                 : Map.of("SKILL",16,"DEFENSE",8,"MOVE",8,"SECRET",8)), "斗技数量");
-        if (Set.of("test-v20", "test-v21", "test-v22").contains(root.path("version").asText())) {
+        if (Set.of("test-v20", "test-v21", "test-v22", "test-v23", "test-v24").contains(root.path("version").asText())) {
             for (var zone : object(root, "pageDrops").properties()) {
                 require(root.path("monsters").has(zone.getKey()) || root.path("secrets").has(zone.getKey()), "残页来源");
                 for (var page : zone.getValue().properties()) {
@@ -435,7 +437,7 @@ final class GameConfigValidator {
     private static void checkMethods(JsonNode root, JsonNode arts) {
         int expected = switch (root.path("version").asText()) {
             case "test-v18" -> 37;
-            case "test-v19", "test-v20", "test-v21", "test-v22" -> 71;
+            case "test-v19", "test-v20", "test-v21", "test-v22", "test-v23", "test-v24" -> 71;
             default -> 14;
         };
         if (expected > 14) checkSlots(root, arts, expected);
@@ -552,7 +554,7 @@ final class GameConfigValidator {
         }
         require(sum == ONE, "品质概率之和");
         var items = object(root, "items");
-        boolean six = Set.of("test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20", "test-v21", "test-v22").contains(root.path("version").asText());
+        boolean six = Set.of("test-v11", "test-v12", "test-v13", "test-v14", "test-v15", "test-v16", "test-v17", "test-v18", "test-v19", "test-v20", "test-v21", "test-v22", "test-v23", "test-v24").contains(root.path("version").asText());
         var slots = six ? Set.of("武器", "护甲", "头盔", "战靴", "戒指", "项链") : Set.of("武器", "护甲", "饰品");
         if (six) {
             var rating = object(root, "combatRating");
