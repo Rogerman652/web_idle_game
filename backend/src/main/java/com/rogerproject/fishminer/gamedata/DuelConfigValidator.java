@@ -13,6 +13,8 @@ final class DuelConfigValidator {
     static void check(JsonNode root) {
         var rules = root.path("duel");
         check(rules.isObject(), "duel");
+        if ("test-v26".equals(root.path("version").asText())) numbers(rules, 1000, 1000, "huntTurnMs");
+        else check(!rules.has("huntTurnMs"), "历史轮长");
         numbers(rules, 1, 100, "timeWeight", "maxPeriodFactor", "baseWeight", "methodWeight",
                 "attackWeight", "earthBreak");
         numbers(rules, 1, 12, "maxTurns", "draw", "capacity");

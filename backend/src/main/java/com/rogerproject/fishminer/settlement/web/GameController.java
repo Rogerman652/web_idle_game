@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rogerproject.fishminer.common.web.*;
 import com.rogerproject.fishminer.settlement.application.GameService;
+import com.rogerproject.fishminer.settlement.domain.Alchemy;
+import com.rogerproject.fishminer.settlement.domain.GameRejection;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -51,7 +53,7 @@ public class GameController {
     }
 
     @PostMapping("/activities/start")
-    @Operation(summary = "开始或切换活动", description = "传 type 与 targetCode，修炼目标为空。TRADE 传商队路线，自动续运。")
+    @Operation(summary = "开始或切换活动", description = "传 type 与 targetCode，修炼目标为空。TRADE 传商队路线，自动续运。炼丹可附 formula，换药格会重新开炉。")
     public ResponseEntity<ApiResponse> start(@RequestBody JsonNode body,
                                              @RequestHeader(value=KEY, required=false) String key) {
         target(body);
@@ -68,7 +70,7 @@ public class GameController {
     }
 
     @PostMapping("/activities/default")
-    @Operation(summary = "设置自然结束后的默认活动")
+    @Operation(summary = "设置自然结束后的默认活动", description = "defaultActivity 为 null 或目标对象，炼丹可附 formula，省略为标准方。")
     public ResponseEntity<ApiResponse> defaults(@RequestBody JsonNode body,
                                                 @RequestHeader(value=KEY, required=false) String key) {
         only(body, "defaultActivity");
@@ -140,6 +142,36 @@ public class GameController {
     public ResponseEntity<ApiResponse> use(@RequestBody JsonNode body,
                                            @RequestHeader(value=KEY, required=false) String key) {
         return changeStack("inventory/use", body, key);
+    }
+
+    @PostMapping("/inventory/use-preview")
+    @Operation(summary = "按已提交库存预览服丹", description = "传 stackId 和正整数字符串 quantity，返回最多可用颗数与整批变化。")
+    public ResponseEntity<ApiResponse> previewPill(@RequestBody JsonNode body) {
+        only(body, "stackId", "quantity");
+        uuid(body, "stackId");
+        numberString(body, "quantity", false);
+        return Api.ok(service.query(Api.playerId(), "inventory/use-preview", body));
+    }
+
+    @PostMapping("/alchemy/preview")
+    @Operation(summary = "验方与库存推荐", description = "仅传目标为标准方，formula 试配，recommend=true 按库存选方。只读，不扣料。")
+    public ResponseEntity<ApiResponse> previewFormula(@RequestBody JsonNode body) {
+        only(body, "targetCode", "formula", "recommend");
+        string(body, "targetCode");
+        if (body.has("recommend") && (!body.path("recommend").isBoolean()
+                || !body.path("recommend").booleanValue() || body.has("formula"))) throw invalid("recommend");
+        if (body.has("formula")) formula(body.get("formula"));
+        return Api.ok(service.query(Api.playerId(), "alchemy/preview", body));
+    }
+
+    @PostMapping("/alchemy/save")
+    @Operation(summary = "记下自配丹方", description = "传标准方清除本路线的记方。不改变当前炉或默认活动。")
+    public ResponseEntity<ApiResponse> saveFormula(@RequestBody JsonNode body,
+                                                   @RequestHeader(value=KEY, required=false) String key) {
+        only(body, "targetCode", "formula");
+        string(body, "targetCode");
+        formula(body.path("formula"));
+        return command("alchemy/save", body, Api.requestId(key));
     }
 
     @PostMapping("/equipment/dismantle")
@@ -318,11 +350,23 @@ public class GameController {
     }
 
     private static void target(JsonNode body) {
-        only(body, "type", "targetCode");
+        only(body, "type", "targetCode", "formula");
         oneOf(body, "type", "CULTIVATION", "GATHERING", "CRAFTING", "STUDY", "HUNTING", "SECRET", "TRADE");
+        if (body.has("formula")) {
+            if (!"CRAFTING".equals(body.path("type").textValue())) throw invalid("formula");
+            formula(body.get("formula"));
+        }
         if ("CULTIVATION".equals(body.path("type").textValue())) {
             if (!body.path("targetCode").isNull()) throw invalid("targetCode");
         } else string(body, "targetCode");
+    }
+
+    private static void formula(JsonNode value) {
+        try {
+            Alchemy.parse(value);
+        } catch (GameRejection malformed) {
+            throw invalid("formula");
+        }
     }
 
     private static void only(JsonNode args, String... accepted) {

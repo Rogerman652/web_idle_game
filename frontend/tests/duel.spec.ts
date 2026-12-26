@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { expect, it, vi } from 'vitest'
+import App from '../src/App.vue'
 import BattlePlanner from '../src/components/BattlePlanner.vue'
 import Activity from '../src/pages/Activity.vue'
 import type { BattlePreview, DuelTurn, Rotation } from '../src/duel'
@@ -146,20 +147,84 @@ it('keeps live, next and completed rounds separate and lets the player inspect a
   const { view, query, act, click } = setup(battle(), snapshot)
   expect(view.text()).toContain('本轮 · 强攻')
   expect(view.text()).toContain('第 2 回合')
+  expect(view.get('.opponent').text()).toContain('生命 14 / 30')
+  expect(view.text()).not.toContain('交锋结束')
+  await view.get('[aria-label^="查看第 2 回合"]').trigger('click')
+  expect(view.text()).toContain('回合推演')
   expect(view.text()).toContain('连招')
   expect(view.text()).toContain('敌盾抵消 4')
   await view.get('[aria-label^="查看第 1 回合"]').trigger('click')
   expect(view.text()).toContain('受伤 7')
   await click('跟随进度')
   expect(view.text()).toContain('第 2 回合')
+  expect(view.text()).not.toContain('交锋结束')
   await click('下轮试算')
   expect(view.text()).toContain('下轮 · 稳进')
   await click('上一场')
   expect(view.text()).toContain('上场 · 固守')
   expect(view.text()).toContain('上一场已于')
+  await view.get('[aria-label^="查看第 2 回合"]').trigger('click')
+  expect(view.text()).toContain('交锋结束')
   expect(query).not.toHaveBeenCalled()
   expect(act).not.toHaveBeenCalled()
   view.unmount()
+})
+
+it('does not show a one-shot kill before settlement and follows the next wolf on sync', async () => {
+  const snapshot = saved()
+  const plan = battle()
+  plan.periodMs = 1000
+  plan.duel.turnCount = 1
+  plan.duel.turns = [{ ...plan.duel.turns[1], number: 1 }]
+  const activity = { activityId: '1', type: 'HUNTING' as const, targetCode: '灰狼', periodMs: 1000,
+    startedAtMs: 0, progressPpm: 0, huntRound: hunt(plan), roundNo: '0', combat: null, gains: {} }
+  snapshot.activity = activity
+  const { view, act, click } = setup(plan, snapshot)
+  await view.setProps({ now: 999 })
+  expect(view.text()).toContain('预计 1 回合获胜')
+  expect(view.get('.opponent').text()).toContain('生命 30 / 30')
+  expect(view.text()).not.toContain('交锋结束')
+  expect(view.text()).not.toContain('造成')
+  await view.setProps({ now: 1000 })
+  expect(view.text()).toContain('等待结算')
+  await view.setProps({ snapshot: { ...snapshot, settledAtMs: 1000, activity: { ...activity, roundNo: '1' },
+    lastBattle: { ...plan, atMs: 1000 } } })
+  expect(view.text()).toContain('交锋中')
+  expect(view.get('.opponent').text()).toContain('生命 30 / 30')
+  await click('上一场')
+  expect(view.get('.opponent').text()).toContain('生命 0 / 30')
+  expect(view.text()).toContain('交锋结束')
+  expect(act).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it('polls every second only while viewing the active hunt and restores normal polling on exit', async () => {
+  setActivePinia(createPinia())
+  const game = useGame()
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { name: 'hunting', path: '/hunting', component: Activity },
+  ] })
+  await router.push({ name: 'hunting', query: { target: '灰狼' } })
+  vi.spyOn(game, 'init').mockResolvedValue()
+  const sync = vi.spyOn(game, 'synchronize').mockResolvedValue(true)
+  vi.useFakeTimers()
+  const view = mount(App, { shallow: true, global: { plugins: [router] } })
+  try {
+    game.saved = { ...saved(), activity: { activityId: '1', type: 'HUNTING', targetCode: '灰狼',
+      periodMs: 2000, startedAtMs: 0, progressPpm: 0, huntRound: hunt(), roundNo: '0', combat: null, gains: {} } }
+    game.phase = 'playing'
+    await view.vm.$nextTick()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(sync).toHaveBeenCalledTimes(2)
+    await router.push({ name: 'hunting', query: { target: '通灵猿' } })
+    await vi.advanceTimersByTimeAsync(14999)
+    expect(sync).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(sync).toHaveBeenCalledTimes(3)
+  } finally {
+    view.unmount()
+    vi.useRealTimers()
+  }
 })
 
 it('follows the draft line independently of a live hunting round and identifies unused lines', async () => {

@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { inkIcon } from '../src/ink'
 import { items } from '../../game-config/test-v20/items.json'
+import { items as currentItems } from '../../game-config/test-v25/items.json'
 import { monsters } from '../../game-config/test-v20/combat.json'
 import { secrets } from '../../game-config/test-v20/secrets.json'
 import { arts } from '../../game-config/test-v20/arts.json'
@@ -69,4 +70,11 @@ it('maps every test-v20 item, monster, art and secret to its own image', () => {
   expect(images).toHaveLength(225)
   expect(images).not.toContain(undefined)
   expect(new Set(images).size).toBe(codes.length)
+})
+
+it('maps all four new pills to distinct images without reusing an existing item', () => {
+  const current = Object.keys(currentItems).map(name => inkIcon('items', name))
+  expect(current).toHaveLength(142)
+  expect(current).not.toContain(undefined)
+  expect(new Set(current).size).toBe(current.length)
 })

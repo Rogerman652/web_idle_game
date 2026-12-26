@@ -30,15 +30,41 @@ final class OrderBoard {
         int base = r.c.at("/market/buy").path(item).asInt();
         if (base == 0) return Integer.MAX_VALUE;
         int best = Math.toIntExact(Math.ceilDiv((long) base * (100 - Commerce.MAX_DISCOUNT), 100));
-        for (var recipe : r.c.path("recipes")) {
+        for (var entry : r.c.path("recipes").properties()) {
+            var recipe = entry.getValue();
             if (!item.equals(recipe.path("item").asText())) continue;
-            long sum = 0;
-            for (var input : recipe.path("inputs").properties())
-                sum += input.getValue().asLong() * cost(input.getKey());
-            best = (int) Math.min(best, sum / recipe.path("quantity").asInt());
+            if (r.c.at("/alchemy/formulas").has(entry.getKey())) {
+                var route = new Alchemy(r.c, entry.getKey());
+                long materials = inputCost(route.fixed) + herbCost(route, "main") + herbCost(route, "assistant");
+                materials += route.lockedGuide ? cost(route.standard.get("guide").itemCode()) : herbCost(route, "guide");
+                best = (int) Math.min(best, materials / (recipe.path("quantity").asLong() + 1));
+                continue;
+            }
+            best = (int) Math.min(best, inputCost(recipe.path("inputs")) / recipe.path("quantity").asInt());
         }
         costs.put(item, best);
         return best;
+    }
+
+    private long inputCost(JsonNode inputs) {
+        long sum = 0;
+        for (var input : inputs.properties()) sum += input.getValue().asLong() * cost(input.getKey());
+        return sum;
+    }
+
+    // 放宽炉格、容量与寒热，只按药效和最低药力做完全背包。此下界也覆盖玩家尚未保存的组合。
+    private long herbCost(Alchemy route, String role) {
+        int need = route.minimum(role);
+        var dp = new long[need + 1];
+        Arrays.fill(dp, 1, dp.length, Integer.MAX_VALUE);
+        for (var entry : route.herbs.properties()) {
+            var herb = entry.getValue();
+            if (!"guide".equals(role) && !route.effect(role).equals(herb.path(role).asText())) continue;
+            int price = cost(entry.getKey());
+            int power = herb.path("power").asInt();
+            for (int n = 1; n <= need; n++) dp[n] = Math.min(dp[n], price + dp[Math.max(0, n - power)]);
+        }
+        return dp[need];
     }
 
     List<Order> offers() {

@@ -9,9 +9,9 @@
     </sql>
     <sql id="breakthroughTarget">
         CASE WHEN c.stage_id::int BETWEEN 0 AND 2 THEN '斗者'
-             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21','test-v22','test-v23','test-v24') THEN '斗师'
-             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21','test-v22','test-v23','test-v24') THEN '大斗师'
-             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21','test-v22','test-v23','test-v24') THEN '斗灵' END
+             WHEN c.stage_id::int BETWEEN 3 AND 5 AND c.config_version IN ('test-v6','test-v7','test-v8','test-v9','test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21','test-v22','test-v23','test-v24','test-v25','test-v26') THEN '斗师'
+             WHEN c.stage_id::int BETWEEN 6 AND 8 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21','test-v22','test-v23','test-v24','test-v25','test-v26') THEN '大斗师'
+             WHEN c.stage_id::int BETWEEN 9 AND 11 AND c.config_version IN ('test-v10','test-v11','test-v12','test-v13','test-v14','test-v15','test-v16','test-v17','test-v18','test-v19','test-v20','test-v21','test-v22','test-v23','test-v24','test-v25','test-v26') THEN '斗灵' END
     </sql>
     <sql id="attempt">
         jsonb_build_object('attemptId',attempt_id,'targetRealm',target_id,'fingerprint',fingerprint,'pillCode',pill_id,
@@ -24,7 +24,8 @@
         WHERE c.player_id = #{playerId}::uuid AND w.code = 'default' FOR UPDATE OF c
     </select>
     <select id="load" resultType="string" flushCache="true">
-        SELECT (COALESCE(a.payload->'estate','{}'::jsonb) || COALESCE(a.payload->'duels','{}'::jsonb) || jsonb_build_object(
+        SELECT (COALESCE(a.payload->'estate','{}'::jsonb) || COALESCE(a.payload->'duels','{}'::jsonb)
+                || COALESCE(a.payload->'alchemy','{}'::jsonb) || jsonb_build_object(
             'format', a.payload->'format',
             'characterId',c.character_id, 'playerId',c.player_id, 'worldId',c.world_id,
             'name',c.name, 'wolfKills',c.wolf_kills,
@@ -44,7 +45,8 @@
             'pendingResume',a.pending_resume,
             'testClock',a.payload->'testClock','pendingJumpKey',a.payload->'pendingJumpKey',
             'defaultActivity',CASE WHEN a.default_kind IS NOT NULL THEN
-                jsonb_build_object('type',a.default_kind,'targetCode',a.default_target_id) END,
+                jsonb_build_object('type',a.default_kind,'targetCode',a.default_target_id,
+                                   'formula',a.payload->'defaultFormula') END,
             'studyBoostMs',jsonb_build_object('num',a.study_boost_ms_num,'den',a.study_boost_ms_den),
             'supplyCenti',COALESCE((a.payload->>'supplyCenti')::bigint,0),
             'temperUses',COALESCE(a.payload->'temperUses','{}'::jsonb),
@@ -54,7 +56,7 @@
             'toxicity',COALESCE(a.payload->'toxicity','{"num":0,"den":1}'::jsonb),
             'activity',CASE WHEN a.activity_id IS NOT NULL THEN
                 (a.payload - 'format' - 'supplyCenti' - 'power' - 'toxicity' - 'slotEnhancements' - 'temperUses' - 'secretMisses'
-                    - 'testClock' - 'pendingJumpKey' - 'estate' - 'duels') || jsonb_build_object(
+                    - 'testClock' - 'pendingJumpKey' - 'estate' - 'duels' - 'alchemy' - 'defaultFormula') || jsonb_build_object(
                     'huntRound',(a.payload->'huntRound') || jsonb_build_object(
                         'methodCode',a.hunt_method_code,'skillCode',a.hunt_skill_code),
                     'seed',a.rng_state->'seed','algorithmVersion',a.rng_state->'algorithmVersion',

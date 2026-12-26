@@ -17,6 +17,7 @@ const props = defineProps<{ item: Item }>()
 const s = computed(() => useGame().saved!)
 const temper = computed(() => s.value.tempering?.[props.item.itemCode])
 const growth = computed(() => s.value.attributes.growth)
+const herb = computed(() => s.value.alchemy?.herbs[props.item.itemCode])
 const source = computed(() => sourceOf(s.value, props.item.itemCode))
 const routes = computed(() => s.value.availableActivities.filter(t => outputOf(t) === props.item.itemCode))
 const purposes = computed(() => s.value.availableActivities.filter((t) => t.inputs[props.item.itemCode]))
@@ -27,6 +28,10 @@ const purposes = computed(() => s.value.availableActivities.filter((t) => t.inpu
     {{ item.category }} · <template v-if="item.quality || item.tier">{{ item.quality || '第 ' + item.tier + ' 阶' }} · </template>持有 {{ item.quantity }} 件
   </p>
   <p v-if="temper">每件永久增加{{ stats[temper.stat] }} {{ temper.value }}，已用 {{ temper.used }} / {{ temper.limit }} 件。</p>
+  <p v-if="herb" class="accent">主药 {{ herb.main }} · 辅药 {{ herb.assistant }} · 性{{ herb.nature }} · 每份 {{ herb.power }} 药力</p>
+  <p v-if="s.alchemy?.formulas[item.itemCode] && ['解毒','战前'].includes(s.alchemy.formulas[item.itemCode].kind)">
+    每颗{{ routes[0]?.effect }}。
+  </p>
   <p v-if="source?.secret?.material === item.itemCode || ['凝元斗晶', '三元灵心', '凝元丹', '融灵丹'].includes(item.itemCode)">
     <RouterLink to="/cultivation">查看破境需求 →</RouterLink>
   </p>

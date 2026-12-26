@@ -19,6 +19,8 @@ class DuelTest {
             .filter(e -> "test-v24".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
     private static final String VALLEY = "赤焰地窟·熔岩深谷";
     private static final JsonNode V23 = CONFIG.version("test-v23");
+    private static final long HUNT_CHANGE = CONFIG.releases().entrySet().stream()
+            .filter(e -> "test-v26".equals(e.getValue().path("version").asText())).findFirst().orElseThrow().getKey();
     private final GameEngine engine = new GameEngine(CONFIG.releases(), () -> 0, 10000, Draw::sample);
     private final GameState s = engine.newGame(START);
 
@@ -407,7 +409,77 @@ class DuelTest {
         assertEquals(10, s.activity.huntRound.duel().turnCount());
     }
 
-    @Test void splitOfflineAndSingleEventRestartsMatchTheEverydayLoop() throws Exception {
+    @Test void oneTurnKillPaysOnceAtOneSecondAndImmediatelyStartsTheNextWolf() {
+        var state = engine.newGame(HUNT_CHANGE);
+        state.stageIndex = 11;
+        state.supplyCenti = 200;
+        engine.execute(state, "activities/start", target("灰狼"));
+        assertEquals(1, state.activity.huntRound.duel().turnCount());
+        assertEquals(1000, state.activity.huntRound.periodMs());
+        assertTrue(engine.advance(state, HUNT_CHANGE + 999));
+        assertNull(state.lastBattle);
+        assertEquals(200, state.supplyCenti);
+        for (int i = 0; i < 2; i++) {
+            assertTrue(engine.advance(state, HUNT_CHANGE + 1000));
+            assertEquals(1, state.wolfKills);
+            assertEquals(100, state.supplyCenti);
+            assertEquals(HUNT_CHANGE + 1000, state.lastBattle.atMs());
+            assertEquals(1000, state.activity.huntRound.periodMs());
+        }
+        assertTrue(engine.advance(state, HUNT_CHANGE + 2000));
+        assertEquals(2, state.wolfKills);
+        assertEquals(0, state.supplyCenti);
+        assertEquals("CULTIVATION", state.activity.type);
+    }
+
+    @Test void onlyOrdinaryHuntsReplaceTheOldClockInQuotesAndActualRounds() {
+        prepareTrial();
+        learn("烈焰诀", "炎龙破", "岩甲术", "踏风步", "凝神术");
+        var previous = new Hunting(new Rules(s, CONFIG.version("test-v25"), Draw::sample));
+        assertTrue(engine.advance(s, HUNT_CHANGE));
+        var current = new Hunting(new Rules(s, CONFIG.version("test-v26"), Draw::sample));
+        for (var entry : V23.path("secrets").properties()) {
+            String code = entry.getKey();
+            assertEquals(previous.plan(code), current.plan(code), code);
+        }
+        for (var entry : V23.path("monsters").properties()) {
+            String code = entry.getKey();
+            var quote = preview(code);
+            long ms = quote.at("/duel/turnCount").asLong() * 1000;
+            assertTrue(ms > 0);
+            assertEquals(ms, quote.path("periodMs").asLong(), code);
+            assertEquals(ms, engine.huntSummary(s, code).periodMs(), code);
+            engine.execute(s, "activities/start", target(code));
+            assertEquals(ms, s.activity.huntRound.periodMs(), code);
+            assertTrue(engine.advance(s, s.settledAtMs + ms));
+            assertEquals(ms, s.lastBattle.periodMs(), code);
+            assertEquals(1, s.activity.roundNo);
+        }
+    }
+
+    @Test void lockedWolfFinishesAtOldPriceEvenWhenUpgradeIsLate() {
+        for (long offset : List.of(20_000L, 1L, -100L)) {
+            long start = HUNT_CHANGE - offset;
+            var state = engine.newGame(Math.min(start, HUNT_CHANGE - 1));
+            state.settledAtMs = start;
+            state.supplyCenti = 10_000;
+            engine.execute(state, "activities/start", target("灰狼"));
+            assertEquals(20_000, state.activity.huntRound.periodMs());
+            assertTrue(engine.advance(state, start + 19_999));
+            assertEquals(0, state.wolfKills);
+            assertTrue(engine.advance(state, start + 20_000));
+            assertEquals(1, state.wolfKills);
+            assertEquals(20_000, state.lastBattle.periodMs());
+            assertEquals(2_000, state.activity.huntRound.periodMs());
+            assertTrue(engine.advance(state, start + 22_000));
+            assertEquals(2, state.wolfKills);
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void splitOfflineAndSingleEventRestartsMatchTheEverydayLoop(boolean fastHunt) throws Exception {
+        if (fastHunt) assertTrue(engine.advance(s, HUNT_CHANGE));
         s.stageIndex = 9;
         learn("奔雷诀", "雷光指", "铁布衫", "踏风步", "凝神术");
         rules().give("回血丹", 1000, 0, false);
@@ -416,9 +488,11 @@ class DuelTest {
         s.activity.seed = "ab".repeat(32);
         var split = JSON.readValue(JSON.writeValueAsBytes(s), GameState.class);
         var restarted = JSON.readValue(JSON.writeValueAsBytes(s), GameState.class);
-        long end = START + 3_600_123;
+        long start = s.settledAtMs;
+        long end = start + (fastHunt ? 180_123 : 3_600_123);
         assertTrue(engine.advance(s, end));
-        for (long t = START + 10_000; t < end; t += 10_000) assertTrue(engine.advance(split, t));
+        long interval = fastHunt ? 1000 : 10_000;
+        for (long t = start + interval; t < end; t += interval) assertTrue(engine.advance(split, t));
         assertTrue(engine.advance(split, end));
         var batch = new GameEngine(CONFIG.releases(), () -> 0, 1, Draw::sample);
         int batches = 0;

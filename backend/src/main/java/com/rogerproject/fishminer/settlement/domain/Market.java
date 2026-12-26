@@ -30,7 +30,7 @@ public final class Market {
                 throw new IllegalStateException("商店收购配置无效 " + entry.getKey());
         }
         boolean expanded = expanded(c);
-        boolean commerce = c.path("version").asText().matches("test-v(1[4-9]|2[0-4])");
+        boolean commerce = c.path("version").asText().matches("test-v(1[4-9]|2[0-6])");
         if (commerce) Commerce.validate(c);
         if (expanded && (sell.size() != (c.has("pageDrops") ? 77 : 59) || buy.size() != (c.has("pageDrops") ? 76 : commerce ? 71 : 59)))
             throw new IllegalStateException("坊市供应清单不完整");
@@ -126,7 +126,7 @@ public final class Market {
     static long reserved(Rules r, String name) {
         var activity = r.s.activity;
         if (activity == null) return 0;
-        if ("CRAFTING".equals(activity.type)) return r.recipe(activity).path("inputs").path(name).asLong();
+        if ("CRAFTING".equals(activity.type)) return r.inputs(activity).path(name).asLong();
         if (activity.huntRound != null && "回血丹".equals(name))
             return new Hunting(r).pills(activity.huntRound);
         return 0;

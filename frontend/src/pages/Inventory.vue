@@ -5,6 +5,7 @@ import { isBreakthroughPill, isPowerPill, isSupplyPill } from '../activities'
 import { useGame } from '../store'
 import { duration } from '../format'
 import type { Inventory, Item } from '../types'
+import type { PillPreview } from '../alchemy'
 import Modal from '../components/Modal.vue'
 import ItemSlot from '../components/ItemSlot.vue'
 import ItemTooltip from '../components/ItemTooltip.vue'
@@ -21,6 +22,27 @@ const result = ref<Inventory>(),
   quantity = ref('1')
 const item = computed(() => game.saved?.inventory.find((i) => i.stackId === pick.value))
 const supplyPill = computed(() => isSupplyPill(item.value?.itemCode ?? ''))
+const pill = computed(() => item.value && !isBreakthroughPill(item.value.itemCode) &&
+  game.saved?.alchemy?.formulas[item.value.itemCode])
+const validQuantity = computed(() => /^[1-9][0-9]{0,18}$/.test(quantity.value) &&
+  BigInt(quantity.value) <= 9223372036854775807n)
+const preview = ref<PillPreview>()
+const retry = ref(0)
+const failed = ref(false)
+const canUse = computed(() => validQuantity.value && (!pill.value || preview.value?.available && !failed.value))
+watch([pick, quantity, () => !!pill.value, () => game.saved?.characterId, () => game.saved?.worldCode,
+  () => game.saved?.stateVersion, retry], async (_, __, onCleanup) => {
+  let stale = false
+  onCleanup(() => { stale = true })
+  preview.value = undefined
+  failed.value = false
+  if (!pill.value || !item.value || !validQuantity.value) return
+  const result = await game.query<PillPreview>('/inventory/use-preview',
+    { stackId: item.value.stackId, quantity: quantity.value }, 'POST')
+  if (stale) return
+  preview.value = result
+  failed.value = !result
+})
 let token = 0
 async function refresh() {
   const id = ++token
@@ -39,7 +61,7 @@ function open(i?: Item) {
   game.error = ''
 }
 async function useItem() {
-  if (item.value && await game.act('/inventory/use', { stackId: item.value.stackId, quantity: quantity.value })) {
+  if (item.value && canUse.value && await game.act('/inventory/use', { stackId: item.value.stackId, quantity: quantity.value })) {
     open()
     game.notice = '使用成功。'
     await refresh()
@@ -98,13 +120,30 @@ function filterItems(value: string) {
   </GamePanel>
   <Modal v-if="item" :title="item.name" @close="open()">
     <ItemTooltip :item="item" />
-    <label v-if="!item.slot && (game.saved?.tempering?.[item.itemCode] || supplyPill || isPowerPill(item.itemCode) || ['凝神丹', '悟道果'].includes(item.itemCode))"
+    <label v-if="!item.slot && (game.saved?.tempering?.[item.itemCode] || supplyPill || isPowerPill(item.itemCode) || ['凝神丹', '护心丹', '澄脉丹', '悟道果'].includes(item.itemCode))"
       >数量<input inputmode="numeric" pattern="[1-9][0-9]*" v-model="quantity"
     /></label>
+    <section v-if="pill" class="pill-preview" aria-label="服丹预览" aria-live="polite">
+      <p v-if="!validQuantity" role="alert">请填写有效的正整数。</p>
+      <p v-else-if="failed" role="alert">未能读取药效。<button @click="retry++">重新预览</button></p>
+      <template v-else-if="preview">
+        <div class="split">
+          <strong>最多可用 {{ preview.maxUsable }} 颗</strong>
+          <button v-if="preview.maxUsable !== '0' && quantity !== preview.maxUsable"
+            class="text" @click="quantity = preview.maxUsable">填入最大数量</button>
+        </div>
+        <p v-if="!preview.available" class="danger">{{ preview.reason }}，本批不会扣药。</p>
+        <div v-for="row in preview.changes" :key="row.label" class="split">
+          <span>{{ row.label }}</span><b>{{ row.before }} → {{ row.after }}</b>
+        </div>
+        <small v-if="pill.kind === '战前'">当前已开始的战斗不变。下一场起生效。</small>
+      </template>
+      <p v-else>正在核对药效…</p>
+    </section>
     <p v-if="!item.equipSlot && game.error" role="alert">{{ game.error }}</p>
     <GameButton
       v-if="item.category === '消耗品' && !isBreakthroughPill(item.itemCode)"
-      :disabled="game.locked || !/^[1-9][0-9]*$/.test(quantity)"
+      :disabled="game.locked || !canUse"
       @click="useItem()"
       >{{ supplyPill ? '转为狩猎补给' : '使用' }}</GameButton
     >
@@ -121,4 +160,9 @@ function filterItems(value: string) {
     </EquipmentChange>
   </Modal>
 </template>
+
+<style scoped>
+.pill-preview { border-block: 1px solid var(--border); padding: 8px 0; margin-bottom: 12px; font-size: 14px; }
+.pill-preview b, .pill-preview strong { color: var(--accent); }
+</style>
 

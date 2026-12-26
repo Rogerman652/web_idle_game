@@ -2,7 +2,7 @@ import type { Option, Snapshot } from './types'
 import { same } from './format'
 
 export const isBreakthroughPill = (code: string) => ['聚气散', '筑基丹', '凝元丹', '融灵丹'].includes(code)
-export const temperLabels = { attack: '攻击力', defense: '防御力', maxHp: '生命上限' }
+export const temperLabels = { attack: '攻击力', defense: '防御力', maxHp: '生命上限', maxQi: '斗气上限' }
 export const isSupplyPill = (code: string) => ['回春丹', '生肌丹', '龙血丹', '血玉丹'].includes(code)
 export const isPowerPill = (code: string) => ['聚灵丹', '凝灵丹', '培元丹', '玄灵丹', '天元丹'].includes(code)
 
@@ -44,6 +44,8 @@ export function requirement(item: Option) {
 export function status(s: Snapshot, item: Option) {
   if (same(item, s.activity)) return '进行中'
   if (!item.unlocked) return '未解锁'
+  if (item.remainingPills === 0) return '已备足终身用量'
+  if (item.skill === '炼丹' && s.alchemy && item.maxRounds === '0') return '标准方缺料'
   if (item.maxRounds === '0') return '材料不足'
   if (item.skill && !s.inventory.some(i => i.slot === item.skill)) return '缺少工具'
   return item.type === 'CRAFTING' ? '可制作' : '已解锁'

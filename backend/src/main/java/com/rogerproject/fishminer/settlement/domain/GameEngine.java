@@ -74,7 +74,7 @@ public final class GameEngine {
                 || "test-v10".equals(next) && state.configVersion.matches("test-v[1-9]")
                 || "test-v11".equals(next) && state.configVersion.matches("test-v([1-9]|10)")
                 || "test-v12".equals(next) && state.configVersion.matches("test-v([1-9]|1[01])")
-                || next.matches("test-v(1[3-9]|2[0-4])") && state.configVersion.matches("test-v([1-9]|1[0-9]|2[0-3])")
+                || next.matches("test-v(1[3-9]|2[0-6])") && state.configVersion.matches("test-v([1-9]|1[0-9]|2[0-5])")
                 && Integer.parseInt(next.substring(6)) > Integer.parseInt(state.configVersion.substring(6));
     }
 
@@ -186,6 +186,8 @@ public final class GameEngine {
 
     public Map<String,Object> methodCatalog(GameState s) { return new Methods(rules(s)).catalog(); }
 
+    public Map<String,Object> alchemy(GameState state) { return Alchemy.view(rules(state)); }
+
     public Map<String,Long> insights(GameState s) { return rules(s).insights(); }
 
     public DuelReport.Summary huntSummary(GameState s, String name) {
@@ -233,6 +235,7 @@ public final class GameEngine {
         }
         if (s.activity != null && "CRAFTING".equals(s.activity.type) && ToolUpgrade.isTool(r, r.recipe(s.activity)))
             r.checkEnd();
+        if (s.activity != null && s.activity.formula != null) r.checkEnd();
         if (s.catchupTargetAtMs == null) s.catchupTargetAtMs = Math.max(now, s.settledAtMs);
         long target = s.catchupTargetAtMs;
         long started = nanoClock.getAsLong();
@@ -277,9 +280,16 @@ public final class GameEngine {
         return new Production(rules(state), target).summary();
     }
 
+    /** 当前活动包含自己的药格。只用目标编号查询会拿到标准方的库存与消耗。 */
+    public Map<String,Object> currentPreview(GameState state) {
+        return rules(state).preview(state.activity);
+    }
+
     public Map<String,Object> execute(GameState s, String action, JsonNode args) {
         Rules r = rules(s);
         if (action.equals("activities/preview")) return r.preview(r.target(args));
+        if (action.equals("alchemy/preview")) return Alchemy.process(r, args, false);
+        if (action.equals("inventory/use-preview")) return new Operations(r).previewPill(args);
         if (action.equals("combat/preview")) return BattleTactics.process(r, args, false);
         if (action.equals("equipment/preview")) return new Operations(r).gear(args, args.path("action").asText(), true);
         if (action.equals("equipment/dismantle-batch/preview"))
@@ -287,6 +297,7 @@ public final class GameEngine {
         if (s.catchupTargetAtMs != null) throw new GameRejection("SETTLING", "仍在结算");
         if (action.startsWith("breakthrough/")) return new Operations(r).breakthrough(action, args);
         switch (action) {
+            case "alchemy/save" -> { return Alchemy.process(r, args, true); }
             case "combat/tactics" -> { return BattleTactics.process(r, args, true); }
             case "estate/action" -> {
                 if (!r.c.has("book")) throw rejected("当前版本尚未开放");
@@ -305,7 +316,7 @@ public final class GameEngine {
             }
             case "activities/start" -> {
                 Target target = r.target(args);
-                if (!r.same(target)) {
+                if (!r.same(target) || !Objects.equals(target.formula, s.activity.formula)) {
                     var preview = r.preview(target);
                     if (!Boolean.TRUE.equals(preview.get("available"))) {
                         throw new GameRejection("REQUIREMENT_NOT_MET", preview.get("reason").toString(),
@@ -325,6 +336,9 @@ public final class GameEngine {
                 var def = args.path("defaultActivity");
                 var target = def.isNull() ? null : r.target(def);
                 if (target != null && !r.unlocked(target)) throw rejected("目标尚未解锁");
+                if (target != null && r.isAlchemy(target)
+                        && Integer.valueOf(0).equals(Production.remainingPills(r, r.recipe(target))))
+                    throw rejected("已备足终身用量");
                 if (target != null && "CRAFTING".equals(target.type) && ToolUpgrade.isTool(r, r.recipe(target))) {
                     String reason = ToolUpgrade.reason(r, r.recipe(target));
                     if (!reason.isEmpty()) throw rejected(reason);

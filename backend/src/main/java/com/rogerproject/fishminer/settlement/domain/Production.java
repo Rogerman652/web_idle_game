@@ -10,7 +10,7 @@ import static com.rogerproject.fishminer.settlement.domain.Rules.*;
 final class Production {
     final Rules r;
     final GameState s;
-    final JsonNode def, tool;
+    final JsonNode def, tool, inputs;
     final String skill, code;
     final boolean gather, alchemy, forge, upgrade;
     final int mastery, level;
@@ -22,6 +22,7 @@ final class Production {
         code = t.targetCode;
         gather = t.type.equals("GATHERING");
         def = r.recipe(t);
+        inputs = r.inputs(t);
         skill = def.path("skill").asText();
         alchemy = "炼丹".equals(skill);
         forge = "炼器".equals(skill);
@@ -96,6 +97,8 @@ final class Production {
 
     private void describeDifficulty(Map<String,Object> out) {
         if (skillTier == 0) return;
+        var remaining = remainingPills(r, def);
+        if (remaining != null) out.put("remainingPills", remaining);
         out.put("itemCode", def.path("item").asText());
         out.put("difficultyTier", difficultyTier);
         out.put("skillTier", skillTier);
@@ -128,7 +131,8 @@ final class Production {
                 .map(it -> "Lv." + it.level + " " + it.effect).findFirst().orElse("已解锁全部奖励"));
         out.put("masterySpeedPpm", masterySpeed());
         out.put("baseQuantity", baseQuantity());
-        out.put("effect", effect(itemCode));
+        if (out.containsKey("remainingPills")) out.put("maxOutput", capped(baseQuantity() * (extra() > 0 ? 2 : 1)));
+        out.put("effect", effect(r, itemCode));
         if (!gather) out.put("maxRounds", maxRounds(missing));
     }
 
@@ -140,7 +144,7 @@ final class Production {
         out.put("actualPeriodMs", period().ceil());
         out.put("successPpm", success());
         out.put("maxRounds", gather ? null : maxRounds(null));
-        out.put("effect", effect(itemCode));
+        out.put("effect", effect(r, itemCode));
         if (upgrade) {
             out.put("itemCode", itemCode);
             out.put("toolUpgrade", ToolUpgrade.describe(r, item));
@@ -153,21 +157,31 @@ final class Production {
     }
 
     private String maxRounds(List<Map<String,String>> missing) {
+        long max = maxRounds(r, inputs, missing);
+        return upgrade ? null : Long.toString(max);
+    }
+
+    static long maxRounds(Rules r, JsonNode inputs, List<Map<String,String>> missing) {
         long max = Long.MAX_VALUE;
-        var entries = def.path("inputs").fields();
+        var entries = inputs.fields();
         while (entries.hasNext()) {
             var e = entries.next();
             long n = e.getValue().asLong();
             if (missing != null && r.owned(e.getKey()) < n) missing.add(r.material(e.getKey(), n));
             max = Math.min(max, r.owned(e.getKey()) / n);
         }
-        return upgrade ? null : Long.toString(max);
+        return max;
     }
 
-    private String effect(String itemCode) {
+    static String effect(Rules r, String itemCode) {
         var item = r.item(itemCode);
         long value = item.path("value").asLong();
         String bonus = new Fraction(value, 10_000).decimal();
+        if (item.path("detox").asBoolean()) return "消退 " + value + " 点丹毒，最低降至 0";
+        if (item.has("guardRounds")) return "接下来 " + item.path("guardRounds").asInt()
+                + " 场战斗首回合护盾 +" + value + "，最多累积 " + item.path("guardLimit").asInt() + " 场";
+        if (item.has("temperStat")) return "永久提升基础" + ("maxHp".equals(item.path("temperStat").asText())
+                ? "生命上限" : "斗气上限") + " " + value + " 点，终身限服 " + item.path("limit").asInt() + " 颗";
         if (item.path("supply").asBoolean()) return "背包主动转入 " + value + " 点狩猎补给，不自动消耗";
         if (item.has("toxicity")) return "药力 +" + Growth.dose(r, itemCode) + "，丹毒 +" + item.path("toxicity").asInt()
                 + "，挂机修炼时炼化";
@@ -230,6 +244,16 @@ final class Production {
         return def.path("quantity").asLong() + ((alchemy || gather) && mastery == 100 ? 1 : 0);
     }
 
+    // 已服与持有共用终身上限，避免长离线继续炼制无法使用或出售的淬体丹。
+    static Integer remainingPills(Rules r, JsonNode def) {
+        if (!"炼丹".equals(def.path("skill").asText())) return null;
+        String code = def.path("item").asText();
+        var item = r.item(code);
+        if (!item.has("temperStat")) return null;
+        long left = item.path("limit").asInt() - r.s.temperUses.getOrDefault(code, 0) - r.owned(code);
+        return (int) Math.max(0, left);
+    }
+
     int roll(String key) { return r.draw.roll(s.activity.seed, s.activity.roundNo, key); }
     boolean hit(String key, int ppm) { return ppm >= PPM || ppm > 0 && roll(key) < ppm; }
 
@@ -261,9 +285,14 @@ final class Production {
         throw new IllegalStateException("装备品质概率错误");
     }
 
+    private long capped(long quantity) {
+        var remaining = remainingPills(r, def);
+        return remaining == null ? quantity : Math.min(remaining, quantity);
+    }
+
     void complete() {
         if (!gather && !hit("saving", saving())) {
-            def.path("inputs").fields().forEachRemaining(e -> {
+            inputs.fields().forEachRemaining(e -> {
                 long n = e.getValue().asLong();
                 r.remove(r.stack(e.getKey(), ""), n);
                 r.gain("消耗-" + e.getKey(), new Fraction(-n));
@@ -278,8 +307,9 @@ final class Production {
             long quantity = baseQuantity();
             if (!forge && hit("extra", extra())) {
                 quantity += gather ? 1 : quantity;
-                r.gain("额外产出轮次", Fraction.ONE);
             }
+            quantity = capped(quantity);
+            if (quantity > baseQuantity()) r.gain("额外产出轮次", Fraction.ONE);
             if (upgrade) ToolUpgrade.complete(r, output);
             else r.give(output, quantity, r.item(output).path("category").asText().equals("装备") ? quality() : 0, true);
             if (gather && hit("rare", rare())) r.give(def.path("rareItem").asText(), 1, 0, true);

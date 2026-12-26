@@ -6,7 +6,9 @@ import java.util.List;
 public record DuelReport(String targetCode, String enemy, String method, String style,
                          long maxHp, long attack, long defense, long enemyMaxHp, long enemyAttack, long armor,
                          int draw, int capacity, int maxTurns, List<List<String>> rotation,
-                         String outcome, int turnCount, long hp, long enemyHp, List<Turn> turns) {
+                         String outcome, int turnCount, long hp, long enemyHp, List<Turn> turns,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+                         int openingShield) {
     public boolean won() { return "WIN".equals(outcome); }
 
     public record Completed(long atMs, long periodMs, long costCenti, DuelReport duel) {}

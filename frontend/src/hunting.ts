@@ -20,7 +20,14 @@ export function forecast(s: HuntState, plan: HuntRound, now = s.settledAtMs, tar
   if (!pill || s.supplyCenti == null) throw new Error('狩猎快照缺少补给数据')
   const supply = BigInt(pills) * BigInt(pill) + BigInt(s.supplyCenti) - BigInt(current?.costCenti ?? 0)
   // 失利时新轮没有报价。已锁定的一轮仍照常结算。
-  const rounds = plan.costCenti > 0 && supply > 0 ? supply / BigInt(plan.costCenti) : 0n
+  let rounds = plan.costCenti > 0 && supply > 0 ? supply / BigInt(plan.costCenti) : 0n
+  const normal = plan.afterGuard
+  let later = 0n
+  if (normal && rounds > BigInt(normal.guardedRounds)) {
+    rounds = BigInt(normal.guardedRounds)
+    const rest = supply - BigInt(plan.costCenti) * rounds
+    if (normal.costCenti > 0) later = rest / BigInt(normal.costCenti)
+  }
   const remaining = (current?.periodMs ?? 0) - (current ? elapsed(s, now) : 0)
   const kills = plan.periodMs > 0 ? 3600000 / plan.periodMs : 0
   const base = { ...plan.drops }
@@ -30,8 +37,8 @@ export function forecast(s: HuntState, plan: HuntRound, now = s.settledAtMs, tar
   }))
   return {
     pills, kills: rounded(kills), doses: rounded(kills * plan.costCenti / pill), drops,
-    rounds: (rounds + (current ? 1n : 0n)).toString(),
-    time: duration(remaining + Number(rounds) * plan.periodMs),
+    rounds: (rounds + later + (current ? 1n : 0n)).toString(),
+    time: duration(remaining + Number(rounds) * plan.periodMs + Number(later) * (normal?.periodMs ?? 0)),
   }
 }
 

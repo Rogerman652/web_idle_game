@@ -21,6 +21,8 @@ final class Rules {
     private final JsonNode method;
     private Map<String,Long> insightTotals;
     private Map<String,Integer> trainableLevels;
+    private Target inspected;
+    private Alchemy.Batch batch;
 
     // 同一批次中只有生产升级会改变可自给路径。空背包允许先采集，狩猎和稀有掉落不算稳定来源。
     int trainableLevel(String skill) {
@@ -216,7 +218,15 @@ final class Rules {
     long stat(String key, CombatRating gear) { return stat(key, null, null, 0, gear); }
 
     private long stat(String key, Stack omit, Stack wear, int wearLevel, CombatRating gear) {
-        long n = stage().path(key).asLong();
+        return stat(key, omit, wear, wearLevel, gear, 0);
+    }
+
+    long afterTempering(String key, long bonus) {
+        return stat(key, null, null, 0, rating(), bonus);
+    }
+
+    private long stat(String key, Stack omit, Stack wear, int wearLevel, CombatRating gear, long added) {
+        long n = stage().path(key).asLong() + added;
         for (var entry : s.temperUses.entrySet()) {
             var item = item(entry.getKey());
             if (key.equals(item.path("temperStat").asText())) n += item.path("value").asLong() * entry.getValue();
@@ -278,7 +288,33 @@ final class Rules {
     Target target(JsonNode args) {
         Target t = new Target(args.path("type").asText(), args.path("targetCode").asText(null));
         if (!valid(t)) throw invalid();
+        if (args.has("formula")) {
+            if (!isAlchemy(t)) throw invalid();
+            var formula = Alchemy.parse(args.path("formula"));
+            var recipe = new Alchemy(c, t.targetCode);
+            if (!recipe.standard.equals(formula)) t.formula = formula;
+            var analysis = batch(t).analysis();
+            if (!analysis.valid()) throw rejected(analysis.issues().getFirst());
+        }
         return t;
+    }
+
+    boolean isAlchemy(Target t) {
+        return "CRAFTING".equals(t.type) && c.at("/alchemy/formulas").has(t.targetCode);
+    }
+
+    // 活动的药格在开工后不再编辑。一个结算批次内复用验方，避免长离线逐轮重建原料表。
+    Alchemy.Batch batch(Target t) {
+        if (t != inspected) {
+            var recipe = new Alchemy(c, t.targetCode);
+            batch = recipe.inspect(t.formula == null ? recipe.standard : t.formula, Alchemy.furnace(this));
+            inspected = t;
+        }
+        return batch;
+    }
+
+    JsonNode inputs(Target t) {
+        return t.formula == null ? recipe(t).path("inputs") : batch(t).inputs();
     }
 
     boolean valid(Target t) {
@@ -338,6 +374,11 @@ final class Rules {
 
     String reason(Target t) {
         if (!valid(t)) return "目标已下架";
+        if (t.formula != null) {
+            if (!isAlchemy(t)) return "丹方已下架";
+            var analysis = batch(t).analysis();
+            if (!analysis.valid()) return analysis.issues().getFirst();
+        }
         if ("CRAFTING".equals(t.type) && ToolUpgrade.isTool(this, recipe(t))) {
             String why = ToolUpgrade.reason(this, recipe(t));
             if (!why.isEmpty()) return why;
@@ -360,8 +401,9 @@ final class Rules {
         }
         if (periodic(t)) {
             var def = recipe(t);
+            if (Integer.valueOf(0).equals(Production.remainingPills(this, def))) return "已备足终身用量";
             if (equipped(def.path("skill").asText()) == null) return "缺少工具";
-            var entries = def.path("inputs").fields();
+            var entries = inputs(t).fields();
             while (entries.hasNext()) {
                 var e = entries.next();
                 if (owned(e.getKey()) < e.getValue().asLong()) return "材料不足";
@@ -404,6 +446,12 @@ final class Rules {
         }
         if (usesHuntRound(t)) new Hunting(this).preview(t, result, missing);
         if (periodic(t)) new Production(this, t).preview(result, missing);
+        if (isAlchemy(t)) {
+            var plan = batch(t);
+            result.put("inputs", plan.inputs());
+            result.put("alchemy", plan.analysis());
+            if (!plan.analysis().valid()) result.put("maxRounds", "0");
+        }
         return result;
     }
 
@@ -411,6 +459,7 @@ final class Rules {
         Activity a = new Activity();
         a.type = t.type;
         a.targetCode = t.targetCode;
+        a.formula = t.formula;
         a.startedAtMs = s.settledAtMs;
         if (previous == null) {
             a.activityId = UUID.randomUUID();

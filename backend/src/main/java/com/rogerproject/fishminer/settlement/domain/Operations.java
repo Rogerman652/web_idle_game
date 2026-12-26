@@ -33,16 +33,13 @@ final class Operations {
     }
 
     void restore(Stack st) {
-        boolean hp = st.itemCode.equals("回血丹");
-        if (s.potionReadyAtMs > s.settledAtMs) throw rejected("用药冷却中");
-        long max = r.stat(hp ? "maxHp" : "maxQi");
-        long current = hp ? s.hp : s.qi;
-        if (current >= max) throw rejected(hp ? "生命已满" : "斗气已满");
-        long result = Math.min(max, current + r.item(st.itemCode).path("value").asLong());
-        r.remove(st, 1);
-        if (hp) s.hp = result;
-        else s.qi = result;
-        s.potionReadyAtMs = s.settledAtMs + r.c.path("combat").path("cooldownMs").asLong();
+        new PillUse(r, st, 1).take();
+    }
+
+    Map<String,Object> previewPill(JsonNode args) {
+        Stack st = stack(args);
+        if (!r.c.at("/alchemy/formulas").has(st.itemCode)) throw invalid();
+        return new PillUse(r, st, quantity(args)).preview();
     }
 
     void use(JsonNode args) {
@@ -50,27 +47,12 @@ final class Operations {
         long n = quantity(args);
         if (st.slot != null) throw rejected("不能直接使用已装备物品");
         var item = r.item(st.itemCode);
-        if (item.has("temperStat")) {
-            int used = s.temperUses.getOrDefault(st.itemCode, 0);
-            if (n > item.path("limit").asInt() - used) throw rejected("超过该淬体物终身使用上限");
-            r.remove(st, n);
-            s.temperUses.put(st.itemCode, used + (int)n);
-        } else if ("悟道果".equals(st.itemCode) && r.c.has("artXp")) {
+        if ("悟道果".equals(st.itemCode) && r.c.has("artXp")) {
             var balance = s.studyBoostMs.add(new Fraction(item.path("durationMs").asLong()).mul(n));
             if (balance.compareTo(new Fraction(Long.MAX_VALUE)) > 0) throw invalid();
             r.remove(st, n);
             s.studyBoostMs = balance;
-        } else if (item.path("supply").asBoolean()) {
-            // 只在玩家明确用药后转入余额，留作进阶的成丹不参与自动补给。
-            long perPill = item.path("value").asLong() * 100;
-            if (n > (9_007_199_254_740_991L - s.supplyCenti) / perPill) throw invalid();
-            r.remove(st, n);
-            s.supplyCenti += perPill * n;
-        } else if ("聚灵丹".equals(st.itemCode) || item.has("toxicity")) {
-            if (r.c.has("growth")) {
-                new Growth(r).take(st, n);
-                return;
-            }
+        } else if ("聚灵丹".equals(st.itemCode) && !r.c.has("growth")) {
             int decay = Math.max(0, s.stageIndex / 3 + 1 - item.path("tier").asInt());
             long dose = Math.max(1, item.path("value").asLong() >> decay);
             Fraction capacity = r.required().sub(s.cultivation);
@@ -82,15 +64,8 @@ final class Operations {
                     Map.of("maxUsable", Long.toString(Math.min(st.quantity, limit))));
             r.remove(st, n);
             r.cultivation(new Fraction(dose).mul(n), false);
-        } else if ("凝神丹".equals(st.itemCode)) {
-            long duration = item.path("durationMs").asLong();
-            long from = Math.max(s.settledAtMs, s.buffUntilMs);
-            if (n > (Long.MAX_VALUE - from) / duration) throw invalid();
-            r.remove(st, n);
-            s.buffUntilMs = from + n * duration;
-        } else if ("回血丹".equals(st.itemCode) || "回气丹".equals(st.itemCode)) {
-            if (n != 1) throw rejected("恢复丹药每次只能使用一颗");
-            restore(st);
+        } else if (item.has("temperStat") || "炼丹".equals(r.c.path("recipes").path(st.itemCode).path("skill").asText())) {
+            new PillUse(r, st, n).take();
         } else if (item.has("recipe")) {
             String recipe = item.path("recipe").asText();
             if (n != 1 || s.learnedRecipes.contains(recipe)) throw rejected("该配方只可学习一次");

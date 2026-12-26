@@ -60,6 +60,8 @@ function summary(entry: BookEntry) {
   }
 }
 const activities = computed(() => game.saved?.availableActivities ?? [])
+const herb = computed(() => game.saved?.alchemy?.herbs[pick.value])
+const formula = computed(() => game.saved?.alchemy?.formulas[pick.value])
 const sources = computed(() => activities.value.filter(t => {
   const name = pick.value
   if (book.value?.drops[t.targetCode ?? '']?.includes(name)) return true
@@ -126,6 +128,8 @@ const canBuy = computed(() => game.saved?.market?.goods.some(g => g.name === pic
     </GamePanel>
     <Modal v-if="selected" :title="selected.name" @close="pick = ''">
       <p class="accent">{{ selected.category }} · {{ summary(selected) }}</p>
+      <p v-if="herb">主药 {{ herb.main }} · 辅药 {{ herb.assistant }} · 性{{ herb.nature }} · 每份 {{ herb.power }} 药力</p>
+      <p v-if="formula">{{ formula.kind }} · {{ sources.find(t => t.skill === '炼丹')?.effect }}</p>
       <template v-if="selected.category === '魔兽'">
         <p>可能掉落 {{ book.drops[pick]?.join('、') }}</p>
         <RouterLink class="button" :to="link({ type: 'HUNTING', targetCode: pick })">查看狩猎 →</RouterLink>

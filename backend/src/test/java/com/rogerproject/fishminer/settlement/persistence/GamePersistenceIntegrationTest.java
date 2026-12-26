@@ -69,6 +69,140 @@ class GamePersistenceIntegrationTest {
         return state;
     }
 
+    @Test void customAlchemySurvivesRollbackConcurrentSettlementAndWorldIsolation() throws Exception {
+        long now = config.releases().lastKey();
+        var other = UUID.randomUUID();
+        var recipe = json.createObjectNode().put("targetCode", "回血丹");
+        var draft = recipe.putObject("formula");
+        for (String pos : List.of("main", "assistant", "guide")) {
+            draft.putObject(pos).put("quantity", 1).put("itemCode", pos.equals("guide") ? "聚灵草" : "凝血草");
+        }
+        var target = recipe.deepCopy().put("type", "CRAFTING");
+        var owner = transactions.execute(tx -> {
+            var id = player();
+            db.update("INSERT INTO game_world(world_id,code,created_at) VALUES(?,?,now())", other, "test-" + other);
+            create(id, other);
+            var state = create(id, world);
+            assertTrue(engine.advance(state, now));
+            for (var code : List.of("凝血草", "聚灵草", "护心丹")) {
+                var stack = new GameState.Stack();
+                stack.itemCode = code;
+                stack.quantity = 5;
+                state.inventory.add(stack);
+                if (code.equals("护心丹")) engine.execute(state, "inventory/use",
+                        json.createObjectNode().put("stackId", stack.stackId.toString()).put("quantity", "1"));
+            }
+            engine.execute(state, "alchemy/save", recipe);
+            engine.execute(state, "activities/start", target);
+            engine.execute(state, "activities/default", json.createObjectNode().set("defaultActivity", target));
+            assertTrue(engine.advance(state, now + 30_000));
+            state.stateVersion++;
+            repository.save(state);
+            return id;
+        });
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertEquals(draft, json.valueToTree(state.activity.formula));
+            assertEquals(draft, json.valueToTree(state.defaultActivity.formula));
+            assertEquals(draft, json.valueToTree(state.savedFormulas.get("回血丹")));
+            assertEquals(new Fraction(1, 2), state.activity.progress);
+            assertEquals(12, state.guardRounds);
+            assertTrue(engine.advance(state, now + 60_000));
+            assertEquals(1, state.discoveries.get("回血丹"));
+            state.stateVersion++;
+            repository.save(state);
+            tx.setRollbackOnly();
+        });
+        var barrier = new CyclicBarrier(2);
+        Callable<Long> settle = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return transactions.execute(tx -> {
+                var state = repository.find(owner, true);
+                assertTrue(engine.advance(state, now + 60_000));
+                state.stateVersion++;
+                repository.save(state);
+                return state.activity.roundNo;
+            });
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(settle);
+            var b = pool.submit(settle);
+            assertEquals(1L, a.get(15, TimeUnit.SECONDS));
+            assertEquals(1L, b.get(15, TimeUnit.SECONDS));
+        }
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertEquals(1L, state.discoveries.get("回血丹"));
+            var debits = state.activity.gains;
+            assertEquals(new Fraction(-2), debits.get("消耗-凝血草"));
+            assertEquals(new Fraction(-1), debits.get("消耗-聚灵草"));
+            assertEquals(3, state.inventory.stream().filter(i -> i.itemCode.equals("凝血草")).findFirst().orElseThrow().quantity);
+            engine.execute(state, "activities/stop", json.createObjectNode().put("activityId", state.activity.activityId.toString()));
+            state.stateVersion++;
+            repository.save(state);
+        });
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertNull(state.activity);
+            assertEquals(12, state.guardRounds);
+            assertEquals(draft, json.valueToTree(state.defaultActivity.formula));
+            assertEquals(draft, json.valueToTree(state.savedFormulas.get("回血丹")));
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM activity_state WHERE world_id=? " +
+                    "AND (payload->'alchemy' IS NOT NULL OR payload->'defaultFormula' IS NOT NULL)", Integer.class, other));
+        });
+    }
+
+    @Test void repeatedPillUseIsCommittedOnceAndTheLastLockedShieldReloads() throws Exception {
+        var use = json.createObjectNode().put("quantity", "1");
+        long now = System.currentTimeMillis();
+        UUID owner = transactions.execute(tx -> {
+            var id = player();
+            var state = create(id, world);
+            assertTrue(engine.advance(state, now));
+            var stack = new GameState.Stack();
+            stack.itemCode = "护心丹";
+            stack.quantity = 2;
+            state.inventory.add(stack);
+            use.put("stackId", stack.stackId.toString());
+            state.supplyCenti = 10_000;
+            state.stateVersion++;
+            repository.save(state);
+            return id;
+        });
+        var barrier = new CyclicBarrier(2);
+        Callable<GameService.Result> take = () -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return service.command(owner, "inventory/use", use, key);
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(take);
+            var b = pool.submit(take);
+            assertEquals(200, a.get(15, TimeUnit.SECONDS).status());
+            assertEquals(200, b.get(15, TimeUnit.SECONDS).status());
+        }
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertEquals(12, state.guardRounds);
+            assertEquals(1, state.inventory.stream().filter(i -> i.itemCode.equals("护心丹")).findFirst().orElseThrow().quantity);
+            engine.execute(state, "activities/start", json.createObjectNode().put("type", "HUNTING").put("targetCode", "灰狼"));
+            assertTrue(engine.advance(state, state.settledAtMs + 11 * state.activity.huntRound.periodMs()));
+            assertEquals(1, state.guardRounds);
+            state.stateVersion++;
+            repository.save(state);
+        });
+        transactions.executeWithoutResult(tx -> {
+            var state = repository.find(owner, true);
+            assertEquals(6, state.activity.huntRound.duel().openingShield());
+            assertEquals(0, engine.hunt(state).duel().openingShield());
+            assertTrue(engine.advance(state, state.settledAtMs + state.activity.huntRound.periodMs()));
+            assertEquals(0, state.guardRounds);
+            assertEquals(6, state.lastBattle.duel().openingShield());
+            assertEquals(0, state.activity.huntRound.duel().openingShield());
+            state.stateVersion++;
+            repository.save(state);
+        });
+    }
+
     @Test
     void concurrentUpgradeAfterRollbackChargesOnceInTheCorrectWorld() throws Exception {
         long now = config.releases().lastKey();
@@ -983,7 +1117,8 @@ class GamePersistenceIntegrationTest {
                 assertEquals(List.of(List.of("SKILL", "BLOCK")), state.battlePlans.get("灰狼"));
                 assertEquals(665, state.activity.huntRound.costCenti());
                 assertNull(state.lastBattle);
-                assertTrue(engine.advance(state, cut + 20_000));
+                assertEquals(2_000, state.activity.huntRound.periodMs());
+                assertTrue(engine.advance(state, cut + 2_000));
                 assertEquals(380, state.activity.huntRound.costCenti());
                 assertEquals(665, state.lastBattle.costCenti());
                 engine.execute(state, "activities/stop", json.createObjectNode().put("activityId", state.activity.activityId.toString()));
@@ -997,7 +1132,7 @@ class GamePersistenceIntegrationTest {
             assertNull(state.activity);
             assertEquals(9335, state.supplyCenti);
             assertEquals(1, state.wolfKills);
-            assertEquals(cut + 20_000, state.lastBattle.atMs());
+            assertEquals(cut + 2_000, state.lastBattle.atMs());
             assertEquals(2, state.lastBattle.duel().turns().size());
             assertEquals(7, state.lastBattle.duel().turns().getFirst().taken());
             assertEquals(380, engine.hunt(state).costCenti());
@@ -1032,7 +1167,7 @@ class GamePersistenceIntegrationTest {
                 assertEquals("纳气诀", state.activity.huntRound.methodCode());
                 assertEquals("碎石掌", state.activity.huntRound.skillCode());
                 assertEquals(665, state.activity.huntRound.costCenti());
-                assertTrue(engine.advance(state, cut + 20000));
+                assertTrue(engine.advance(state, cut + 2_000));
                 state.stateVersion++;
                 repository.save(state);
             });
@@ -1045,8 +1180,8 @@ class GamePersistenceIntegrationTest {
             var state = repository.find(owner,true);
             assertEquals(1, state.wolfKills);
             assertEquals(2, state.lastBattle.duel().turnCount());
-            assertEquals(cut + 20000, state.lastBattle.atMs());
-            assertEquals(new Fraction(1,20), state.arts.get("纳气诀").xp);
+            assertEquals(cut + 2_000, state.lastBattle.atMs());
+            assertEquals(new Fraction(1,200), state.arts.get("纳气诀").xp);
             assertEquals(9335, state.supplyCenti);
             state.studyBoostMs = new Fraction(54321, 7);
             assertFalse(state.inventory.stream().anyMatch(i -> "回血丹".equals(i.itemCode)));

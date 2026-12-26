@@ -13,15 +13,17 @@ final class Duel {
     private final long maxHp, enemyMaxHp, attack, defense, enemyAttack, initialArmor, multiplier;
     private final QiPool qi;
     private final boolean detail;
+    private final int openingShield;
 
     private long hp, enemyHp, armor, burn;
     private int deferredQi;
     private boolean charged, sealed;
 
-    Duel(Rules rules, String target, CombatRating gear, boolean detail) {
+    Duel(Rules rules, String target, CombatRating gear, boolean detail, int openingShield) {
         this.rules = rules;
         this.target = target;
         this.detail = detail;
+        this.openingShield = openingShield;
         config = rules.c.path("duel");
         opponent = config.path("opponents").path(target);
         JsonNode zone = rules.c.path("secrets").path(target);
@@ -55,7 +57,7 @@ final class Duel {
         String outcome = enemyHp == 0 ? "WIN" : hp == 0 ? "DEFEAT" : "LIMIT";
         return new DuelReport(target, enemy, rules.methodName, styleName, maxHp, attack, defense, enemyMaxHp,
                 enemyAttack, initialArmor, qi.draw, qi.capacity, limit, detail ? rotation : List.of(),
-                outcome, count, hp, enemyHp, List.copyOf(turns));
+                outcome, count, hp, enemyHp, List.copyOf(turns), openingShield);
     }
 
     private static long portion(long value, JsonNode node, String key) {
@@ -80,7 +82,7 @@ final class Duel {
             enemyFirst = intent.equals("抢攻") && !style.path("initiative").asBoolean();
             incoming = intent.equals("蓄力") ? 0 : Math.max(1, portion(enemyAttack, config.path("intents"), intent) - defense);
             enemyShield = intent.equals("岩甲") ? initialArmor : 0;
-            shield = portion(defense, style, "shieldPpm");
+            shield = portion(defense, style, "shieldPpm") + (number == 1 ? openingShield : 0);
         }
 
         void resolve(List<String> actions) {

@@ -74,7 +74,7 @@ export interface Secret {
   pity: number
 }
 export interface Tempering {
-  stat: 'attack' | 'defense' | 'maxHp'
+  stat: 'attack' | 'defense' | 'maxHp' | 'maxQi'
   value: number
   limit: number
   used: number
@@ -82,9 +82,11 @@ export interface Tempering {
 export interface Target {
   type: ActivityType
   targetCode: string | null
+  formula?: import('./alchemy').Formula
 }
 interface ProductionFields {
   itemCode?: string
+  remainingPills?: number
   difficultyTier?: number
   skillTier?: number
   tierSpeedPpm?: number
@@ -118,6 +120,7 @@ export interface Option extends Target, ProductionFields {
   unlocked: boolean
 }
 export interface HuntRound {
+  afterGuard?: { guardedRounds: number; periodMs: number; costCenti: number }
   duel?: import('./duel').DuelReport | null
   methodCode?: string
   skillCode?: string
@@ -152,6 +155,8 @@ export interface BattleEvent {
 }
 export type Gains = Record<string, string>
 export interface Activity extends Target {
+  inputs?: Record<string, number>
+  maxRounds?: string
   activityId: string
   startedAtMs: number
   progressPpm: number
@@ -219,6 +224,7 @@ export interface Method {
   skill: Pick<Art, 'effectPpm' | 'cost' | 'cooldownMs'>
 }
 export interface Snapshot {
+  alchemy?: import('./alchemy').Alchemy
   lastBattle?: import('./duel').CompletedBattle
   book?: import('./pages/CollectionBook.vue').BookView
   commerce?: import('./pages/Commerce.vue').CommerceView
@@ -324,6 +330,7 @@ export interface Preview extends Target, ProductionFields {
   masteryRewards?: { level: number; effect: string }[]
   masterySpeedPpm?: number
   baseQuantity?: number
+  maxOutput?: number
   qualityDetails?: Record<string, { value: number; essence?: number }>
   monster?: Pick<Snapshot['monster'], 'name' | 'map' | 'attack' | 'drops'>
   hunt?: HuntRound

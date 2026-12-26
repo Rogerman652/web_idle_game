@@ -2,7 +2,7 @@
 import type { Growth } from '../types'
 import { percent } from '../format'
 import ProgressBar from './ProgressBar.vue'
-defineProps<{ growth: Growth; active: boolean }>()
+defineProps<{ growth: Growth; active: boolean; alchemy?: boolean }>()
 </script>
 
 <template>
@@ -27,10 +27,11 @@ defineProps<{ growth: Growth; active: boolean }>()
     <p v-else-if="Number(growth.power) > 0">每分钟炼化 {{ growth.refinePerMinute }} 点药力，已计入修炼效率。</p>
     <p v-else>服用聚灵丹补充药力，修炼时逐步转为修为。</p>
     <p v-if="Number(growth.toxicity) > growth.toxicityLimit" class="danger">
-      暂停服丹，修炼至丹毒降到 {{ growth.toxicityLimit }} 后可再服用。
+      暂停服丹补充药力，丹毒降到 {{ growth.toxicityLimit }} 后可再服用。
     </p>
     <div class="chips">
       <RouterLink :to="{ name: 'crafting', query: { target: '聚灵丹' } }">炼制聚灵丹 ↗</RouterLink>
+      <RouterLink v-if="alchemy" :to="{ name: 'crafting', query: { target: '澄脉丹' } }">澄脉丹解毒 ↗</RouterLink>
       <RouterLink to="/inventory">前往背包 ↗</RouterLink>
     </div>
   </section>

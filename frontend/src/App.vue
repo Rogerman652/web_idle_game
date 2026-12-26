@@ -30,7 +30,11 @@ const menu = ref(false),
 const recovery = ref<Recovery>()
 const now = ref(0)
 let polling: number, ticker: number
-const combatVisible = computed(() => route.name === 'hunting' && !!s.value?.activity?.combat)
+const combatVisible = computed(() => {
+  const activity = s.value?.activity
+  return route.name === 'hunting' && activity?.type === 'HUNTING' &&
+    (!!activity.combat || (!!activity.huntRound?.duel && route.query.target === activity.targetCode))
+})
 const speed = computed(() => (s.value?.testSpeedPpm ?? 1_000_000) / 1_000_000)
 function update() {
   if (!s.value) return

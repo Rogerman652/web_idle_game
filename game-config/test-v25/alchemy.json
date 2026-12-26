@@ -1,0 +1,717 @@
+{
+  "alchemy": {
+    "furnaces": {
+      "丹炉": {
+        "capacity": 15,
+        "mainSlots": 1,
+        "assistantSlots": 1
+      },
+      "二阶丹炉": {
+        "capacity": 17,
+        "mainSlots": 1,
+        "assistantSlots": 2
+      },
+      "三阶丹炉": {
+        "capacity": 19,
+        "mainSlots": 1,
+        "assistantSlots": 2
+      },
+      "四阶丹炉": {
+        "capacity": 21,
+        "mainSlots": 2,
+        "assistantSlots": 2
+      },
+      "五阶丹炉": {
+        "capacity": 24,
+        "mainSlots": 2,
+        "assistantSlots": 2
+      }
+    },
+    "herbs": {
+      "凝血草": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "平",
+        "power": 1
+      },
+      "凝血精华": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "平",
+        "power": 3
+      },
+      "百年凝血草": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "寒",
+        "power": 9
+      },
+      "血灵芝": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "热",
+        "power": 3
+      },
+      "龙血藤": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "热",
+        "power": 9
+      },
+      "赤血参": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "热",
+        "power": 27
+      },
+      "血玉参": {
+        "main": "活血",
+        "assistant": "固本",
+        "nature": "热",
+        "power": 81
+      },
+      "聚灵草": {
+        "main": "聚气",
+        "assistant": "行气",
+        "nature": "平",
+        "power": 1
+      },
+      "聚灵精华": {
+        "main": "聚气",
+        "assistant": "行气",
+        "nature": "平",
+        "power": 3
+      },
+      "灵芝": {
+        "main": "聚气",
+        "assistant": "行气",
+        "nature": "热",
+        "power": 3
+      },
+      "紫灵草": {
+        "main": "聚气",
+        "assistant": "行气",
+        "nature": "热",
+        "power": 9
+      },
+      "九叶灵芝": {
+        "main": "聚气",
+        "assistant": "行气",
+        "nature": "热",
+        "power": 27
+      },
+      "天灵果": {
+        "main": "聚气",
+        "assistant": "行气",
+        "nature": "热",
+        "power": 81
+      },
+      "赤阳花": {
+        "main": "活血",
+        "assistant": "行气",
+        "nature": "热",
+        "power": 1
+      },
+      "清心莲": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "寒",
+        "power": 3
+      },
+      "冰灵草": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "寒",
+        "power": 9
+      },
+      "幻心草": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "平",
+        "power": 27
+      },
+      "天魂草": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "热",
+        "power": 81
+      },
+      "清心液": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "寒",
+        "power": 6
+      },
+      "冰灵液": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "寒",
+        "power": 18
+      },
+      "幻心液": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "寒",
+        "power": 54
+      },
+      "天魂液": {
+        "main": "涤脉",
+        "assistant": "调和",
+        "nature": "寒",
+        "power": 162
+      }
+    },
+    "formulas": {
+      "回血丹": {
+        "kind": "恢复",
+        "standard": {
+          "main": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {}
+      },
+      "聚灵丹": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "聚灵草",
+            "quantity": 5
+          },
+          "assistant": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {}
+      },
+      "回气丹": {
+        "kind": "恢复",
+        "standard": {
+          "main": {
+            "itemCode": "聚灵草",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "聚灵草",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵草",
+            "quantity": 1
+          }
+        },
+        "fixed": {}
+      },
+      "聚气散": {
+        "kind": "突破",
+        "standard": {
+          "main": {
+            "itemCode": "聚灵草",
+            "quantity": 3
+          },
+          "assistant": {
+            "itemCode": "凝血草",
+            "quantity": 4
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {}
+      },
+      "凝神丹": {
+        "kind": "增益",
+        "standard": {
+          "main": {
+            "itemCode": "聚灵草",
+            "quantity": 8
+          },
+          "assistant": {
+            "itemCode": "凝血草",
+            "quantity": 3
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {}
+      },
+      "筑基丹": {
+        "kind": "突破",
+        "standard": {
+          "main": {
+            "itemCode": "聚灵草",
+            "quantity": 10
+          },
+          "assistant": {
+            "itemCode": "凝血草",
+            "quantity": 4
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "一阶魔核": 2
+        }
+      },
+      "回春丹": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "血灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "清心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "灵玉粉": 1
+        }
+      },
+      "回春丹·进阶": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "血灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "清心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "回血丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "灵玉粉": 1
+        }
+      },
+      "凝灵丹": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "清心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵草",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "灵玉粉": 1
+        }
+      },
+      "凝灵丹·进阶": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "清心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "灵玉粉": 1
+        }
+      },
+      "生肌丹": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "龙血藤",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "冰灵液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "寒晶粉": 1
+        }
+      },
+      "生肌丹·进阶": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "龙血藤",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "冰灵液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "回春丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "寒晶粉": 1
+        }
+      },
+      "培元丹": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "紫灵草",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "冰灵液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "寒晶粉": 1
+        }
+      },
+      "培元丹·进阶": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "紫灵草",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "冰灵液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝灵丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "寒晶粉": 1
+        }
+      },
+      "龙血丹": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "赤血参",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "幻心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "云母粉": 1
+        }
+      },
+      "龙血丹·进阶": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "赤血参",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "幻心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "生肌丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "云母粉": 1
+        }
+      },
+      "玄灵丹": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "九叶灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "幻心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "云母粉": 1
+        }
+      },
+      "玄灵丹·进阶": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "九叶灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "幻心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "培元丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "云母粉": 1
+        }
+      },
+      "血玉丹": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "血玉参",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "天魂液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "地炎粉": 1
+        }
+      },
+      "血玉丹·进阶": {
+        "kind": "补给",
+        "standard": {
+          "main": {
+            "itemCode": "血玉参",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "天魂液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "龙血丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "地炎粉": 1
+        }
+      },
+      "天元丹": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "天灵果",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "天魂液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "地炎粉": 1
+        }
+      },
+      "天元丹·进阶": {
+        "kind": "修炼",
+        "standard": {
+          "main": {
+            "itemCode": "天灵果",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "天魂液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "玄灵丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "地炎粉": 1
+        }
+      },
+      "凝元丹": {
+        "kind": "突破",
+        "standard": {
+          "main": {
+            "itemCode": "紫灵草",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "冰灵液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "筑基丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "寒晶粉": 1
+        }
+      },
+      "融灵丹": {
+        "kind": "突破",
+        "standard": {
+          "main": {
+            "itemCode": "九叶灵芝",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "幻心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝元丹",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "云母粉": 1
+        }
+      },
+      "澄脉丹": {
+        "kind": "解毒",
+        "standard": {
+          "main": {
+            "itemCode": "清心莲",
+            "quantity": 2
+          },
+          "assistant": {
+            "itemCode": "血灵芝",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血草",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "灵玉粉": 1
+        }
+      },
+      "玉髓丹": {
+        "kind": "淬体",
+        "standard": {
+          "main": {
+            "itemCode": "龙血藤",
+            "quantity": 2
+          },
+          "assistant": {
+            "itemCode": "冰灵液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "凝血精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "寒晶粉": 2
+        }
+      },
+      "护心丹": {
+        "kind": "战前",
+        "standard": {
+          "main": {
+            "itemCode": "赤血参",
+            "quantity": 1
+          },
+          "assistant": {
+            "itemCode": "幻心液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "云母粉": 2
+        }
+      },
+      "开窍丹": {
+        "kind": "淬体",
+        "standard": {
+          "main": {
+            "itemCode": "天灵果",
+            "quantity": 2
+          },
+          "assistant": {
+            "itemCode": "天魂液",
+            "quantity": 1
+          },
+          "guide": {
+            "itemCode": "聚灵精华",
+            "quantity": 1
+          }
+        },
+        "fixed": {
+          "地炎粉": 2
+        }
+      }
+    }
+  }
+}

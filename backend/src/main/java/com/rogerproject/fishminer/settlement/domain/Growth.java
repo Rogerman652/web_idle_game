@@ -40,15 +40,9 @@ final class Growth {
             if (r.methodLevel() >= row.path("level").asInt()) bonus = row.path("bonusPpm").asLong();
         }
         methodBonus = share.mul(bonus);
-        long efficiency = PPM;
-        Fraction lower = Fraction.ZERO;
-        for (var row : config.path("toxicity")) {
-            var cut = new Fraction(row.path("above").asInt());
-            if (s.toxicity.compareTo(cut) <= 0) break;
-            lower = cut;
-            efficiency = row.path("factorPpm").asLong();
-        }
-        factor = efficiency;
+        var band = band(config.path("toxicity"), s.toxicity);
+        var lower = new Fraction(band.path("above").asInt());
+        factor = band.path("factorPpm").asLong(PPM);
         detox = s.toxicity.sub(lower).div(value("detoxPerMinute"));
         boolean active = !r.full() && s.power.compareTo(Fraction.ZERO) > 0;
         var potency = active ? new Fraction(factor, PPM) : Fraction.ZERO;
@@ -70,21 +64,28 @@ final class Growth {
         return Math.max(1, pill.path("value").asLong() >> decay);
     }
 
-    void take(GameState.Stack stack, long count) {
-        long dose = dose(r, stack.itemCode);
-        long toxicity = r.item(stack.itemCode).path("toxicity").asLong(value("toxicityPerPill"));
+    private static JsonNode band(JsonNode table, Fraction toxicity) {
+        for (int i = table.size() - 1; i >= 0; i--) {
+            var row = table.get(i);
+            if (toxicity.compareTo(new Fraction(row.path("above").asInt())) > 0) return row;
+        }
+        return com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+    }
+
+    static long factor(JsonNode table, Fraction toxicity) {
+        return band(table, toxicity).path("factorPpm").asLong(PPM);
+    }
+
+    record Allowance(long power, long toxicity, long max, String reason) {}
+
+    Allowance allowance(String code) {
+        long dose = dose(r, code);
+        long toxicity = r.item(code).path("toxicity").asLong(value("toxicityPerPill"));
         long space = new Fraction(value("powerCap")).sub(s.power).div(dose).floor();
         var margin = new Fraction(value("toxicityLimit")).sub(s.toxicity);
         // 上限约束每一颗服用前的状态，恰好到上限还可再服一颗。
         long tolerated = margin.compareTo(Fraction.ZERO) < 0 ? 0 : 1 + margin.div(toxicity).floor();
-        long limit = Math.min(space, tolerated);
-        if (count > limit) {
-            throw new GameRejection("CULTIVATION_OVERFLOW", tolerated < space ? "丹毒过高" : "药力容量不足",
-                    Map.of("maxUsable", Long.toString(Math.min(limit, stack.quantity))));
-        }
-        r.remove(stack, count);
-        s.power = s.power.add(new Fraction(dose).mul(count));
-        s.toxicity = s.toxicity.add(new Fraction(toxicity).mul(count));
+        return new Allowance(dose, toxicity, Math.min(space, tolerated), tolerated < space ? "丹毒过高" : "药力容量不足");
     }
 
     Fraction durationMs() {

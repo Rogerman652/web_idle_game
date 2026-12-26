@@ -37,7 +37,7 @@ public class GameService {
 
     @Autowired
     void configureClock(Environment environment) {
-        testClockEnabled = LocalClockEnabled.enabled(environment);
+        testClockEnabled = TestClockEnabled.enabled(environment);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

@@ -19,6 +19,7 @@ const alternatives = computed(() => s.value.availableActivities.filter(t =>
   t.targetCode !== props.item.targetCode && outputOf(t) === code.value))
 const uses = computed(() => s.value.availableActivities.filter(t => t.inputs?.[code.value]))
 const growth = computed(() => s.value.attributes.growth)
+const herb = computed(() => s.value.alchemy?.herbs[code.value])
 const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰品: '生命', 项链: '生命', 戒指: '攻击', 头盔: '防御', 战靴: '探索提速（%）' }
 </script>
 <template>
@@ -35,6 +36,7 @@ const stats: Record<string, string> = { 武器: '攻击', 护甲: '防御', 饰�
       </RouterLink>
     </div>
     <p v-if="isSupplyPill(code)">狩猎补给余额 {{ (s.supplyCenti ?? 0) / 100 }} 点。从背包使用后转为补给。</p>
+    <p v-if="herb">主药 {{ herb.main }} · 辅药 {{ herb.assistant }} · 性{{ herb.nature }} · 每份 {{ herb.power }} 药力</p>
     <p v-if="item.slot">已穿戴 {{ worn?.quantity ?? 0 }} 件 {{ worn?.quality }}</p>
     <template v-if="Object.keys(preview.qualityPpm ?? {}).length">
       <p v-if="s.slotEnhancements">多余装备可分解为炼器精华，用于装备升品和部位强化。</p>

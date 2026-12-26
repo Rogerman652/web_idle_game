@@ -17,6 +17,7 @@ services:
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
       PUBLIC_ORIGIN: "${FM_PUBLIC_ORIGIN:-http://localhost:8081}"
+      FM_TEST_CLOCK: "${FM_TEST_CLOCK-true}"
   web:
     build: !reset null
     image: fishminer-cloud-web:${FM_WEB_TAG:?missing web image}

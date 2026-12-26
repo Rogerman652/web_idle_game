@@ -5,13 +5,21 @@ import type { DuelReport } from '../duel'
 import InkIcon from './InkIcon.vue'
 import QiBeads from './QiBeads.vue'
 
-const props = defineProps<{ duel: DuelReport; player: string; liveIndex?: number; focusIndex?: number }>()
+const props = defineProps<{ duel: DuelReport; player: string; liveIndex?: number; focusIndex?: number; liveHunt?: boolean }>()
 // 点击回合只移动回看位置。本轮未手选时按服务端快照推算展示进度。
 const cursor = ref<number>()
 watch(() => props.focusIndex, () => { cursor.value = undefined })
 const index = computed(() => Math.min(props.duel.turns.length - 1,
   cursor.value ?? props.liveIndex ?? props.focusIndex ?? 0))
 const turn = computed(() => props.duel.turns[index.value])
+// 战报只含回合末状态。跟随狩猎时从上一回合取当前血量，首回合用开场值。
+const following = computed(() => props.liveHunt && cursor.value == null)
+const vitals = computed(() => {
+  if (!following.value) return turn.value
+  return props.duel.turns[index.value - 1] ?? {
+    hp: props.duel.maxHp, enemyHp: props.duel.enemyMaxHp, armor: props.duel.armor,
+  }
+})
 const enemyAction = computed(() => {
   const t = turn.value
   if (!t.enemyFirst && !t.enemyHp) return '敌方已败，未能出手'
@@ -33,27 +41,29 @@ const enemyAction = computed(() => {
         <div class="vitals">
           <strong>{{ player }}</strong>
           <small>攻击 {{ duel.attack }} · 防御 {{ duel.defense }}</small>
-          <div class="life"><i :style="{ width: turn.hp / duel.maxHp * 100 + '%' }" /></div>
-          <b>生命 {{ turn.hp }} / {{ duel.maxHp }}</b>
+          <div class="life"><i :style="{ width: vitals.hp / duel.maxHp * 100 + '%' }" /></div>
+          <b>生命 {{ vitals.hp }} / {{ duel.maxHp }}</b>
         </div>
       </div>
       <div class="intent">
         <small>{{ turn.enemyFirst ? '敌方先手' : '我方先手' }}</small>
         <strong>{{ turn.intent }}</strong>
-        <small>{{ turn.incoming ? '来袭 ' + turn.incoming : '蓄力中' }}</small>
+        <small v-if="following">{{ liveIndex === duel.turnCount ? '等待结算' : '交锋中' }}</small>
+        <small v-else>{{ turn.incoming ? '来袭 ' + turn.incoming : '蓄力中' }}</small>
       </div>
       <div class="fighter opponent">
         <InkIcon :code="duel.targetCode" />
         <div class="vitals">
           <strong>{{ duel.enemy }}</strong>
-          <small>攻击 {{ duel.enemyAttack }} · 护甲 {{ turn.armor }}</small>
-          <div class="life"><i :style="{ width: turn.enemyHp / duel.enemyMaxHp * 100 + '%' }" /></div>
-          <b>生命 {{ turn.enemyHp }} / {{ duel.enemyMaxHp }}</b>
+          <small>攻击 {{ duel.enemyAttack }} · 护甲 {{ vitals.armor }}</small>
+          <div class="life"><i :style="{ width: vitals.enemyHp / duel.enemyMaxHp * 100 + '%' }" /></div>
+          <b>生命 {{ vitals.enemyHp }} / {{ duel.enemyMaxHp }}</b>
         </div>
       </div>
     </div>
     <div class="rounds" role="group" aria-label="查看回合">
       <strong>第 {{ turn.number }} 回合</strong>
+      <span v-if="liveHunt && !following">回合推演</span>
       <button v-for="(t,i) in duel.turns" :key="t.number" :aria-pressed="index === i"
         :aria-label="'查看第 ' + t.number + ' 回合 · ' + t.intent" @click="cursor = i">
         {{ t.number }}<span>{{ t.intent }}</span>
@@ -66,9 +76,9 @@ const enemyAction = computed(() => {
       <small>吸入 {{ turn.gathered.length }} · 上限 {{ duel.capacity }}
         <template v-if="turn.gathered.length < turn.pool.length"> · 下划线为上回合留存</template>
       </small>
-      <span class="balance">余气 <QiBeads v-if="turn.left" :values="turn.left" compact /><b v-else>无</b></span>
+      <span v-if="!following" class="balance">余气 <QiBeads v-if="turn.left" :values="turn.left" compact /><b v-else>无</b></span>
     </div>
-    <ol class="sequence">
+    <ol v-if="!following" class="sequence">
       <li v-if="turn.enemyFirst" class="enemy">{{ enemyAction }}</li>
       <li v-for="(step,i) in turn.steps" :key="i" :class="{ skipped: step.skipped }">
         <span class="move"><InkIcon v-if="step.element && !step.skipped" :code="step.name" />{{ step.name }}</span>
@@ -86,7 +96,8 @@ const enemyAction = computed(() => {
       <li v-if="turn.burn" class="damage">灼烧穿盾 · 造成 {{ turn.burn }} 伤害</li>
       <li v-if="!turn.enemyFirst" class="enemy">{{ enemyAction }}</li>
     </ol>
-    <div class="foot">
+    <div v-if="following" class="foot">生命与护甲显示回合开始值，点击回合可查看推演。</div>
+    <div v-else class="foot">
       <span>生命与护甲显示回合末数值</span>
       <span>我方护盾 {{ turn.shield - turn.blocked }}</span>
       <span v-if="turn.enemyShield">敌方护盾 {{ turn.enemyShield }}</span>

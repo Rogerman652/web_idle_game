@@ -1,0 +1,18 @@
+{
+  "garden": {
+    "prices": {
+      "灵田": [180, 900, 3600],
+      "修炼室": [500, 1500, 4500],
+      "聚灵井": [300, 1200],
+      "灵植傀儡": [200, 800]
+    },
+    "cultivationPpmPerLevel": 20000,
+    "tiers": {
+      "1": { "baseYield": 6, "cost": 4, "minutes": 30 },
+      "2": { "baseYield": 8, "cost": 10, "minutes": 45 },
+      "3": { "baseYield": 10, "cost": 20, "minutes": 60 },
+      "4": { "baseYield": 14, "cost": 30, "minutes": 90 },
+      "5": { "baseYield": 18, "cost": 40, "minutes": 120 }
+    }
+  }
+}

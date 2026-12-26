@@ -45,6 +45,7 @@ final class GameView {
                 "stopOnMissing", state.stopOnMissing, "skillReadyAtMs", deadline(state.skillReadyAtMs),
                 "medicineReadyAtMs", deadline(state.potionReadyAtMs)));
         result.putAll(engine.estate(state));
+        if (config.has("alchemy")) result.put("alchemy", engine.alchemy(state));
         if (state.lastBattle != null) result.put("lastBattle", state.lastBattle);
         if (config.has("artCurves")) result.put("equippedSkills", state.equippedSkills);
         if (config.has("skillCaps")) result.put("skillCaps", config.path("skillCaps"));
@@ -85,18 +86,24 @@ final class GameView {
     private Map<String,Object> activity() {
         var a = state.activity;
         if (a == null) return null;
-        var target = JsonNodeFactory.instance.objectNode().put("type", a.type).put("targetCode", a.targetCode);
+        Map<String,Object> preview = a.huntRound == null ? engine.currentPreview(state) : Map.of();
         var period = a.huntRound != null ? a.huntRound.periodMs()
-                : engine.execute(state, "activities/preview", target).getOrDefault("periodMs", 0);
+                : preview.getOrDefault("periodMs", 0);
         var combat = "HUNTING".equals(a.type)
             ? fields("enemyHp", a.enemyHp, "enemyQi", 0, "playerNextAtMs", a.nextPlayerAtMs,
                 "enemyNextAtMs", a.nextEnemyAtMs, "respawnAtMs", deadline(a.respawnAtMs),
                 "kills", Long.toString(a.kills))
             : null;
-        return fields("activityId", a.activityId, "type", a.type, "targetCode", a.targetCode,
+        var result = fields("activityId", a.activityId, "type", a.type, "targetCode", a.targetCode,
             "startedAtMs", a.startedAtMs, "progressPpm", a.progress.mul(1_000_000).floor(),
             "periodMs", period, "roundNo", Long.toString(a.roundNo),
             "gains", gains(a.gains), "combat", combat, "huntRound", a.huntRound);
+        if (a.formula != null) result.put("formula", a.formula);
+        if (preview.containsKey("alchemy")) {
+            result.put("inputs", preview.get("inputs"));
+            result.put("maxRounds", preview.get("maxRounds"));
+        }
+        return result;
     }
 
     private List<Map<String,Object>> options() {

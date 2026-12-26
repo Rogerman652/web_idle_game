@@ -9,12 +9,14 @@ import com.rogerproject.fishminer.settlement.domain.GameState;
 import com.rogerproject.fishminer.settlement.persistence.GameRepository;
 import com.rogerproject.fishminer.settlement.persistence.StoredOperation;
 import com.rogerproject.fishminer.settlement.web.GameController;
+import com.rogerproject.fishminer.settlement.web.TestClockController;
 
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -73,6 +75,171 @@ class GameFlowTest {
 
     private JsonNode sync() throws Exception {
         return call("game/sync", Map.of(), null, 200).path("data");
+    }
+
+    private MockEnvironment clockEnvironment(boolean cloud) {
+        var env = new MockEnvironment()
+                .withProperty("PUBLIC_ORIGIN", cloud ? "http://101.33.205.133:8081" : "http://localhost:5173")
+                .withProperty("spring.datasource.url", "jdbc:postgresql://" + (cloud ? "db" : "127.0.0.1") + ":5432/fishminer_dev");
+        env.setActiveProfiles("dev");
+        return env;
+    }
+
+    @Test void clockOnlyEnabledForMatchingDevEnvironments() {
+        for (boolean cloud : List.of(false, true)) {
+            var env = clockEnvironment(cloud);
+            assertTrue(TestClockEnabled.enabled(env));
+            env.setProperty("FM_TEST_CLOCK", "false");
+            assertFalse(TestClockEnabled.enabled(env));
+            env.setProperty("FM_TEST_CLOCK", "true");
+            assertTrue(TestClockEnabled.enabled(env));
+            env.setActiveProfiles("test");
+            assertFalse(TestClockEnabled.enabled(env));
+            env.setActiveProfiles("dev");
+            env.setProperty("PUBLIC_ORIGIN", "http://localhost:8081");
+            assertFalse(TestClockEnabled.enabled(env));
+            env.setProperty("PUBLIC_ORIGIN", clockEnvironment(!cloud).getRequiredProperty("PUBLIC_ORIGIN"));
+            assertFalse(TestClockEnabled.enabled(env));
+        }
+    }
+
+    private void useClock(MockEnvironment env) {
+        service.configureClock(env);
+        mvc = MockMvcBuilders.standaloneSetup(new GameController(service), new TestClockController(service, env))
+                .defaultRequest(post("/").with(req -> { req.setRemoteAddr("172.18.0.5"); return req; }))
+                .setControllerAdvice(new Errors()).build();
+    }
+
+    @Test void clockChecksOriginAuthenticationAndArgumentsBeforeAdvancing() throws Exception {
+        var body = Map.of("advanceMs", 172_800_000);
+        useClock(clockEnvironment(false));
+        call(GameService.TEST_CLOCK, body, UUID.randomUUID(), 403);
+        useClock(clockEnvironment(true));
+        call(GameService.TEST_CLOCK, body, null, 400);
+        call(GameService.TEST_CLOCK, Map.of("advanceMs", 172_800_001), UUID.randomUUID(), 400);
+        call(GameService.TEST_CLOCK, Map.of("advanceMs", 172_800_000, "speedPpm", 1_000_000), UUID.randomUUID(), 400);
+        SecurityContextHolder.clearContext();
+        call(GameService.TEST_CLOCK, body, UUID.randomUUID(), 401);
+        assertNull(state.testClock);
+    }
+
+    @Test void cloudClockAddsTwoDaysOnceRegardlessOfSpeedAndRestoresNormalTime() throws Exception {
+        var env = clockEnvironment(true);
+        useClock(env);
+        assertEquals(1_000_000, sync().at("/snapshot/testSpeedPpm").asLong());
+        action(GameService.TEST_CLOCK, Map.of("speedPpm", 3_600_000_000L));
+        now += 1_000;
+        var key = UUID.randomUUID();
+        var jump = Map.of("advanceMs", 172_800_000);
+        var result = call(GameService.TEST_CLOCK, jump, key, 200).at("/data/snapshot");
+        long target = 1_000_000L + 3_600_000 + 172_800_000;
+        assertEquals(target, result.path("settledAtMs").asLong());
+        assertEquals(3_600_000_000L, result.path("testSpeedPpm").asLong());
+        now += 500;
+        assertEquals(result, call(GameService.TEST_CLOCK, jump, key, 200).at("/data/snapshot"));
+        call(GameService.TEST_CLOCK, Map.of("advanceMs", 86_400_000), key, 409);
+        assertEquals(target, state.settledAtMs);
+        action(GameService.TEST_CLOCK, Map.of("speedPpm", 1_000_000));
+        assertEquals(target + 1_800_000, state.settledAtMs);
+        now += 100;
+        assertEquals(target + 1_800_100, sync().at("/snapshot/settledAtMs").asLong());
+        service.configureClock(env.withProperty("FM_TEST_CLOCK", "false"));
+        assertFalse(sync().path("snapshot").has("testSpeedPpm"));
+        call(GameService.TEST_CLOCK, jump, UUID.randomUUID(), 404);
+    }
+
+    @Test void alchemyAndPillPreviewsAreReadOnlyAndRequestsAreIdempotent() throws Exception {
+        now = CONFIG.releases().lastKey();
+        var first = sync().path("snapshot");
+        assertEquals(28, first.at("/alchemy/formulas").size());
+        assertEquals(22, first.at("/alchemy/herbs").size());
+        var plan = JSON.createObjectNode().put("targetCode", "回血丹");
+        var f = (com.fasterxml.jackson.databind.node.ObjectNode) first.at("/alchemy/formulas/回血丹/standard").deepCopy();
+        f.withObject("guide").put("itemCode", "聚灵草");
+        plan.set("formula", f);
+        var previous = JSON.valueToTree(state);
+        now += 4000;
+        var quote = call("alchemy/preview", plan, null, 200).path("data");
+        assertTrue(quote.at("/alchemy/valid").asBoolean());
+        assertFalse(quote.path("available").asBoolean());
+        assertEquals(2, quote.at("/inputs/凝血草").intValue());
+        assertEquals(2, quote.path("missing").size());
+        assertFalse(quote.toString().contains("seed"));
+        assertEquals(previous, JSON.valueToTree(state));
+        call("alchemy/save", plan, null, 400);
+        var key = UUID.randomUUID();
+        var saved = call("alchemy/save", plan, key, 200).path("data");
+        assertEquals(f, saved.at("/snapshot/alchemy/formulas/回血丹/saved"));
+        assertNull(state.activity);
+        var request = plan.deepCopy().put("type", "CRAFTING");
+        call("activities/start", request, UUID.randomUUID(), 422);
+        assertNull(state.activity);
+        for (String name : List.of("凝血草", "聚灵草", "护心丹")) {
+            var stack = new GameState.Stack();
+            stack.itemCode = name;
+            stack.quantity = 6;
+            state.inventory.add(stack);
+        }
+        var started = action("activities/start", request);
+        assertEquals(f, started.at("/snapshot/activity/formula"));
+        assertEquals(2, started.at("/snapshot/activity/inputs/凝血草").intValue());
+        assertEquals(1, started.at("/snapshot/activity/inputs/聚灵草").intValue());
+        assertEquals("3", started.at("/snapshot/activity/maxRounds").asText());
+        assertEquals(f, action("activities/default", Map.of("defaultActivity", request)).at("/snapshot/defaultActivity/formula"));
+        var potion = state.inventory.stream().filter(st -> st.itemCode.equals("护心丹")).findFirst().orElseThrow();
+        var use = Map.of("stackId", potion.stackId, "quantity", "2");
+        long version = state.stateVersion;
+        now += 60_000;
+        var prediction = call("inventory/use-preview", use, null, 200);
+        assertEquals("24", prediction.at("/data/changes/0/after").asText());
+        assertEquals(version, state.stateVersion);
+        assertEquals(0, state.activity.roundNo);
+        assertEquals(0, state.guardRounds);
+        var useKey = UUID.randomUUID();
+        var used = call("inventory/use", use, useKey, 200);
+        assertEquals(24, state.guardRounds);
+        assertEquals(4, potion.quantity);
+        assertEquals(1, state.activity.roundNo);
+        assertEquals(used.path("data"), call("inventory/use", use, useKey, 200).path("data"));
+        assertEquals(24, state.guardRounds);
+        assertEquals(saved, call("alchemy/save", plan, key, 200).path("data"));
+        plan.withObject("/formula/guide").put("itemCode", "凝血草");
+        call("alchemy/save", plan, key, 409);
+    }
+
+    @Test void rejectForgedAlchemyPayloadsBeforeTheOriginalActivityCanBeReplaced() throws Exception {
+        now = CONFIG.releases().lastKey();
+        var f = (com.fasterxml.jackson.databind.node.ObjectNode) sync().at("/snapshot/alchemy/formulas/回血丹/standard").deepCopy();
+        var plan = JSON.createObjectNode().put("targetCode", "回血丹");
+        plan.set("formula", f);
+        var fields = List.of("alchemy/preview", "alchemy/save", "activities/start");
+        for (var path : fields) {
+            var body = plan.deepCopy();
+            if (path.startsWith("activities/")) body.put("type", "CRAFTING");
+            for (Object bad : List.of(0, -1, 25, 9999999999999L, 1.5, "1", true, Map.of())) {
+                var modified = body.deepCopy();
+                modified.withObject("/formula/main").set("quantity", JSON.valueToTree(bad));
+                call(path, modified, UUID.randomUUID(), 400);
+            }
+            var forged = body.deepCopy();
+            forged.withObject("/formula/main").put("power", 9999);
+            call(path, forged, UUID.randomUUID(), 400);
+            call(path, body.deepCopy().put("successPpm", 1000000), UUID.randomUUID(), 400);
+            var missing = body.deepCopy();
+            missing.withObject("formula").remove("guide");
+            call(path, missing, UUID.randomUUID(), 400);
+            call(path, body.deepCopy().put("targetCode", "铁锭"), UUID.randomUUID(), 400);
+        }
+        call("alchemy/preview", plan.deepCopy().put("recommend", true), null, 400);
+        call("inventory/use-preview", Map.of("stackId", UUID.randomUUID(), "quantity", "1"), null, 404);
+        call("inventory/use-preview", Map.of("stackId", UUID.randomUUID(), "quantity", 1), null, 400);
+        var mismatch = plan.deepCopy();
+        mismatch.withObject("/formula/guide").put("itemCode", "赤阳花");
+        assertFalse(call("alchemy/preview", mismatch, null, 200).at("/data/alchemy/valid").asBoolean());
+        call("alchemy/save", mismatch, UUID.randomUUID(), 422);
+        call("activities/start", mismatch.put("type", "CRAFTING"), UUID.randomUUID(), 422);
+        assertTrue(state.savedFormulas.isEmpty());
+        assertNull(state.activity);
     }
 
     @Test void previewDoesNotAdvanceAndTacticsReplayDoesNotChangeASecondTime() throws Exception {
@@ -145,7 +312,9 @@ class GameFlowTest {
         now = CONFIG.releases().lastKey();
         String path = "estate/action";
         var first = action("activities/start", Map.of("type", "GATHERING", "targetCode", "凝血草"));
-        assertEquals(225, first.at("/snapshot/book/entries").size());
+        var entries = first.at("/snapshot/book/entries");
+        assertEquals(229, entries.size());
+        assertTrue(entries.findValuesAsText("name").containsAll(List.of("澄脉丹", "玉髓丹", "护心丹", "开窍丹")));
         assertEquals("0", first.at("/snapshot/market/coins").asText());
         assertEquals(1, first.at("/snapshot/garden/fieldCount").asInt());
         var trade = JSON.createObjectNode().put("action", "market.sell").put("target", "凝血草").put("quantity", "2");
@@ -166,7 +335,9 @@ class GameFlowTest {
     void secretPreviewAndStartUseCurrentGateAndNeverExposeSeeds() throws Exception {
         now = CONFIG.releases().lastKey();
         var snapshot = sync().path("snapshot");
-        assertEquals(6, snapshot.path("tempering").size());
+        assertEquals(8, snapshot.path("tempering").size());
+        assertEquals(3, snapshot.at("/tempering/玉髓丹/limit").asInt());
+        assertEquals("maxQi", snapshot.at("/tempering/开窍丹/stat").asText());
         var zones = snapshot.path("availableActivities").findValues("secret");
         assertEquals(13, zones.size());
         var response = mvc.perform(get("/api/activities/preview").param("type","SECRET")

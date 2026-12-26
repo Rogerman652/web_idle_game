@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { battleTime, outcomeLabel } from '../duel'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import type { ActivityType, Option } from '../types'
 import { useGame } from '../store'
 import { link } from '../navigation'
@@ -10,18 +10,20 @@ import { introduction, outputOf, requirement, seconds, status } from '../activit
 import GamePanel from '../components/GamePanel.vue'
 import InkIcon from '../components/InkIcon.vue'
 import ProgressBar from '../components/ProgressBar.vue'
+import HerbBook from '../components/HerbBook.vue'
 
 const props = defineProps<{ type: ActivityType; items: Option[]; forge?: '装备' | '工具' }>()
 const s = computed(() => useGame().saved!)
 const groups = computed(() => [...new Set(props.items.map(t => t.skill).filter(Boolean))])
 const group = defineModel<string>('group', { required: true })
 const category = defineModel<string>('category', { required: true })
-watch(group, () => { category.value = '全部' })
+const kinds = computed(() => [...new Set(Object.values(s.value.alchemy?.formulas ?? {}).map(t => t.kind))])
 const visible = computed(() => (group.value ? [group.value] : groups.value.length ? groups.value : [''])
   .map(name => ({
     name, level: s.value.skills[name], tool: s.value.inventory.find(i => i.slot === name),
     cards: props.items.filter(t => (t.skill || '') === name &&
-      (category.value === '全部' || t.slot === category.value)),
+      (category.value === '全部' || t.slot === category.value ||
+        (name === '炼丹' && s.value.alchemy?.formulas[t.targetCode!]?.kind === category.value))),
   })))
 const intros: Partial<Record<ActivityType, string>> = {
   GATHERING: '选择要采集的资源。每种资源单独积累熟练度，逐步提高采集速度和产量。',
@@ -37,7 +39,7 @@ const intros: Partial<Record<ActivityType, string>> = {
     <p v-else>{{ intros[type] }}</p>
     <div v-if="!forge && groups.length" class="chips filters">
       <button v-for="name in ['', ...groups]" :key="name" :aria-pressed="group === name"
-        @click="group = name">{{ name || '全部' }}</button>
+        @click="group = name; category = '全部'">{{ name || '全部' }}</button>
     </div>
     <section v-for="section in visible" :key="section.name">
       <template v-if="!forge && section.level">
@@ -48,6 +50,15 @@ const intros: Partial<Record<ActivityType, string>> = {
         </div>
         <ProgressBar v-if="section.level.requiredXp !== '0'" title="技能经验"
           :value="section.level.xp" :max="section.level.requiredXp" />
+      </template>
+      <template v-if="section.name === '炼丹' && s.alchemy">
+        <p>选丹方后可按药性换药，或按库存配方。这里的轮数按标准方计算。</p>
+        <div class="chips kinds" role="group" aria-label="按丹药用途筛选">
+          <button v-for="kind in ['全部', ...kinds]" :key="kind"
+            :aria-pressed="(group === '炼丹' ? category : '全部') === kind"
+            @click="group = '炼丹'; category = kind">{{ kind }}</button>
+        </div>
+        <HerbBook />
       </template>
       <div v-if="forge === '装备'" class="chips filters">
         <button v-for="name in ['全部', ...battleSlots(s.slotEnhancements)]" :key="name"
@@ -81,7 +92,9 @@ const intros: Partial<Record<ActivityType, string>> = {
           <div class="choice-title">
             <InkIcon :code="outputOf(t)" />
             <div><h3>{{ t.targetCode }}</h3>
-              <small><template v-if="t.tier">{{ t.tier }} 阶 · </template>{{ t.category === '装备' ? t.slot : t.category || requirement(t) }}</small>
+              <small v-if="t.skill === '炼丹' && s.alchemy">{{ t.tier }} 品 · {{ s.alchemy.formulas[t.targetCode!].kind }}
+                <template v-if="s.alchemy.formulas[t.targetCode!].saved"> · 已记方</template></small>
+              <small v-else><template v-if="t.tier">{{ t.tier }} 阶 · </template>{{ t.category === '装备' ? t.slot : t.category || requirement(t) }}</small>
             </div>
           </div>
           <ProductionDifficulty v-if="t.skillTier && t.difficultyTier" :skill="t.skill" :rank="t.skillTier"
@@ -101,6 +114,7 @@ const intros: Partial<Record<ActivityType, string>> = {
               <span>{{ t.actualPeriodMs ? '' : '基础 ' }}{{ seconds(t.actualPeriodMs ?? t.periodMs) }} / 轮</span>
             </div>
             <small v-if="t.maxRounds != null && t.successPpm != null">成功率 {{ percent(t.successPpm) }} · 不计节省 {{ t.maxRounds }} 轮</small>
+            <small v-if="t.remainingPills != null && t.remainingPills > 0">还需 {{ t.remainingPills }} 颗，炼足即停</small>
             <ProgressBar v-if="s.masteries[t.targetCode!]?.requiredXp !== '0'" tone="qi"
               :title="'熟练度 Lv.' + (s.masteries[t.targetCode!]?.level ?? 1)"
               :value="s.masteries[t.targetCode!]?.xp ?? 0" :max="s.masteries[t.targetCode!]?.requiredXp ?? 1"
@@ -110,7 +124,7 @@ const intros: Partial<Record<ActivityType, string>> = {
           </template>
           <div class="split choice-foot">
             <b :class="t.maxRounds === '0' && !same(t,s.activity) ? 'danger' : 'accent'">{{ status(s,t) }}</b>
-            <span>{{ t.duelSummary ? '战术与试招' : '查看详情' }} →</span>
+            <span>{{ t.duelSummary ? '战术与试招' : t.skill === '炼丹' && s.alchemy ? '查看丹方' : '查看详情' }} →</span>
           </div>
         </RouterLink>
       </div>
@@ -119,6 +133,7 @@ const intros: Partial<Record<ActivityType, string>> = {
 </template>
 <style scoped>
 .filters { margin-top: 16px; }
+.kinds button { padding: 6px 12px; font-size: 14px; }
 .group-title { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 20px; }
 .group-title strong { font: bold 20px var(--serif); }
 </style>

@@ -31,7 +31,7 @@ export const names: Record<ActivityType, string> = {
 export const same = (a: Target | null, b: Target | null) =>
   a?.type === b?.type && a?.targetCode === b?.targetCode
 export const label = (t: Target | null) =>
-  t ? [names[t.type], t.targetCode].filter(Boolean).join(' · ') : '空闲'
+  t ? [names[t.type], t.targetCode, t.formula && '自配'].filter(Boolean).join(' · ') : '空闲'
 export const target = (t: Target): Target => ({ type: t.type, targetCode: t.targetCode })
 export const percent = (ppm: number) => Number((ppm / 10000).toFixed(4)) + '%'
 export const time = (ms: number) =>

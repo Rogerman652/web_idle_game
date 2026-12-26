@@ -46,6 +46,10 @@ const estimate = computed(() => forecast(props.snapshot, props.hunt, props.now, 
       高级恢复丹需在<RouterLink to="/inventory">背包</RouterLink>主动转为补给，未使用的丹药可留作进阶。
     </p>
     <p>每颗 {{ (snapshot.pillCenti ?? 0) / 100 }} 点，可完成 {{ estimate.rounds }} 轮。补给不足自动停止狩猎。</p>
+    <p v-if="hunt.afterGuard">从下轮起可护心 {{ hunt.afterGuard.guardedRounds }} 场，
+      <template v-if="hunt.afterGuard.periodMs">药效结束后每场需 {{ hunt.afterGuard.costCenti / 100 }} 点补给。</template>
+      <template v-else>药效结束后当前搭配将无法获胜。</template>
+    </p>
     <template v-if="hunt.periodMs">
       <h3>{{ current ? '下一轮起' : '当前搭配' }} · {{ hunt.periodMs / 1000 }} 秒 / 只</h3>
       <p>{{ snapshot.equippedSkill }} Lv.{{ snapshot.arts[snapshot.equippedSkill].level }} {{ hunt.duel ? '攻击斗技' : '常驻' }} · 每只消耗
@@ -63,7 +67,7 @@ const estimate = computed(() => forecast(props.snapshot, props.hunt, props.now, 
       </div>
     </div>
     <p v-if="hunt.extraHidePpm" class="accent">每只另有 {{ percent(hunt.extraHidePpm) }} 概率多掉一张魔兽皮。</p>
-    <small class="muted">每小时按补给充足、当前属性不变估算。实际收益以结算为准。</small>
+    <small class="muted">每小时按补给充足、下轮状态不变估算。续航计入剩余护心轮数。实际收益以结算为准。</small>
     <template v-if="current && snapshot.activity">
       <h3>本次战果</h3>
       <GainList :gains="snapshot.activity.gains" />

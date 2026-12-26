@@ -49,6 +49,7 @@ export interface DuelTurn {
   enemyHp: number
 }
 export interface DuelReport {
+  openingShield?: number
   targetCode: string
   enemy: string
   method: string

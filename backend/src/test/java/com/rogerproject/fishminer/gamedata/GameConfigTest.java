@@ -21,6 +21,57 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameConfigTest {
+    @Test void huntClockIsRequiredOnlyOnTheNewRelease() {
+        var config = GameConfig.forTests(ROOT);
+        var current = (ObjectNode) config.version("test-v26");
+        var duel = object(current, "/duel");
+        assertEquals(1000, duel.remove("huntTurnMs").asInt());
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(current));
+        duel.put("huntTurnMs", 0);
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(current));
+        var old = (ObjectNode) config.version("test-v25");
+        object(old, "/duel").put("huntTurnMs", 1000);
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(old));
+    }
+
+    @Test void alchemyChecksEveryRouteItsFixedCostsAndHerbReferences() {
+        var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v25");
+        List<Consumer<ObjectNode>> mutations = List.of(
+                bad -> bad.remove("alchemy"),
+                bad -> object(bad, "/alchemy/formulas").remove("聚灵丹"),
+                bad -> object(bad, "/alchemy/herbs/天魂草").put("nature", "未知"),
+                bad -> object(bad, "/alchemy/herbs/血灵芝").put("power", 0),
+                bad -> {
+                    var herbs = object(bad, "/alchemy/herbs");
+                    herbs.set("铁锭", herbs.remove("百年凝血草"));
+                },
+                bad -> object(bad, "/alchemy/furnaces/丹炉").put("capacity", 14),
+                bad -> object(bad, "/alchemy/furnaces/三阶丹炉").put("capacity", 16),
+                bad -> object(bad, "/alchemy/furnaces/二阶丹炉").put("mainSlots", 2),
+                bad -> object(bad, "/alchemy/furnaces/四阶丹炉").put("assistantSlots", 1),
+                bad -> object(bad, "/alchemy/formulas/筑基丹/fixed").remove("一阶魔核"),
+                bad -> object(bad, "/alchemy/formulas/回血丹/standard/main").put("quantity", 2),
+                bad -> object(bad, "/alchemy/formulas/回春丹/standard/guide").put("itemCode", "铁锭"),
+                bad -> object(bad, "/alchemy/formulas/生肌丹·进阶/standard/guide").put("itemCode", "回血丹"),
+                bad -> {
+                    var inputs = object(bad, "/recipes/回春丹·进阶/inputs");
+                    inputs.set("回气丹", inputs.remove("回血丹"));
+                    object(bad, "/alchemy/formulas/回春丹·进阶/standard/guide").put("itemCode", "回气丹");
+                },
+                bad -> object(bad, "/items/护心丹").put("guardLimit", 5),
+                bad -> object(bad, "/items/澄脉丹").put("value", -1),
+                bad -> object(bad, "/items/澄脉丹").put("detox", "true"),
+                bad -> object(bad, "/items/开窍丹").put("limit", 0));
+        for (var mutation : mutations) {
+            var bad = valid.deepCopy();
+            mutation.accept(bad);
+            assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(bad));
+        }
+        var previous = (ObjectNode) GameConfig.forTests(ROOT).version("test-v24");
+        previous.set("alchemy", valid.get("alchemy"));
+        assertThrows(IllegalStateException.class, () -> GameConfigValidator.check(previous));
+    }
+
     @Test void duelRequiresCompleteMovesOpponentsAndLegalTemplates() {
         var valid = (ObjectNode) GameConfig.forTests(ROOT).version("test-v23");
         List<Consumer<ObjectNode>> mutations = List.of(

@@ -39,6 +39,27 @@ class IdentityIntegrationTest {
 
     record Browser(Cookie cookie, String csrf) {}
 
+    @Test void alchemyDocumentsAuthenticatedPreviewAndIdempotentWrites() throws Exception {
+        var api = body(http.perform(get("/api/v3/api-docs")).andReturn().getResponse()).path("paths");
+        var guest = anonymous();
+        for (String path : List.of("alchemy/preview", "alchemy/save", "inventory/use-preview")) {
+            var endpoint = api.path("/api/" + path).path("post");
+            assertTrue(endpoint.at("/requestBody/content/application~1json/schema").isObject());
+            assertEquals(path.equals("alchemy/save"), endpoint.path("responses").has("409"));
+            assertEquals(401, submit(guest, path, Map.of(), null).getStatus());
+            assertEquals(403, submit(new Browser(guest.cookie(), "bad"), path, Map.of(), null).getStatus());
+        }
+        var quote = api.path("/api/alchemy/preview").path("post");
+        assertTrue(quote.at("/requestBody/content/application~1json/schema/properties/formula/properties").has("guide"));
+        assertTrue(quote.at("/responses/200/content/application~1json/schema/properties/data/properties/alchemy")
+                .path("properties").has("issues"));
+        var preview = api.path("/api/activities/preview").path("get")
+                .at("/responses/200/content/application~1json/schema/properties/data/properties");
+        assertTrue(preview.has("maxOutput"));
+        assertTrue(preview.at("/hunt/properties/afterGuard/properties").has("guardedRounds"));
+        assertTrue(preview.at("/methodHunts/additionalProperties/properties").has("afterGuard"));
+    }
+
     @Test
     void methodEndpointsPublishTheirRequestAndSnapshot() throws Exception {
         var response = http.perform(get("/api/v3/api-docs")).andReturn().getResponse();

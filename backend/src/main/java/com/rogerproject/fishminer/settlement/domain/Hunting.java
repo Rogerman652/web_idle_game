@@ -19,27 +19,49 @@ final class Hunting {
     }
 
     HuntRound plan(String name) {
-        return plan(name, null, true);
+        // 真正开轮时上一轮已经结清。预览续轮才需要扣除尚在途的那次护心。
+        return plan(name, null, true, r.rating(), s.guardRounds > 0);
     }
 
     HuntRound estimate(String name) {
-        return plan(name, null, false);
+        var next = plan(name, null, false);
+        int guards = pendingGuard(name);
+        if (guards <= 0 || !r.c.path("monsters").has(name)) return next;
+        var normal = plan(name, null, false, r.rating(), false);
+        return new HuntRound(next.periodMs(), next.costCenti(), next.rewardPpm(), next.drops(), next.extraHidePpm(),
+                next.methodCode(), next.skillCode(), next.gearRoll(), next.extraSkills(), next.practicePpm(),
+                next.pages(), next.duel(), new GameState.AfterGuard(guards, normal.periodMs(), normal.costCenti()));
     }
 
-    private DuelReport simulate(String name, CombatRating stats, List<List<String>> rotation, boolean detail) {
+    private int pendingGuard(String name) {
+        var a = s.activity;
+        boolean locked = a != null && name.equals(a.targetCode) && a.huntRound != null
+                && a.huntRound.duel() != null && a.huntRound.duel().openingShield() > 0;
+        return s.guardRounds - (locked ? 1 : 0);
+    }
+
+    private DuelReport simulate(String name, CombatRating stats, List<List<String>> rotation, boolean detail,
+                                boolean guarded) {
         if (!r.c.has("duel")) return null;
         var order = rotation == null ? BattleTactics.rotation(r, name) : rotation;
-        return new Duel(r, name, stats, detail).fight(order);
+        int shield = guarded ? r.item("护心丹").path("value").asInt() : 0;
+        return new Duel(r, name, stats, detail, shield).fight(order);
     }
 
     // 装备预览传入候选投影，不能从角色重新读取已穿戴套装来推演。
     long projectedPeriod(String name, CombatRating stats) {
         var zone = r.c.path("secrets").path(name);
         long rate = zone.has("recommendedPower") ? stats.efficiency(zone) : PPM;
-        return period(zone, true, stats, rate, simulate(name, stats, null, false));
+        return period(zone, true, stats, rate, simulate(name, stats, null, false, pendingGuard(name) > 0));
     }
 
     private long period(JsonNode enemy, boolean secret, CombatRating stats, long rate, DuelReport duel) {
+        var config = r.c.path("duel");
+        if (duel != null && !duel.won()) return 0;
+        // 普通狩猎在击杀回合末结轮，历史轮和秘境才应用基准时长与下限。
+        if (!secret && duel != null && config.has("huntTurnMs")) {
+            return duel.turnCount() * config.path("huntTurnMs").asLong();
+        }
         long duration;
         if (enemy.has("recommendedPower")) {
             duration = stats.period(enemy, rate);
@@ -53,8 +75,6 @@ final class Hunting {
             if (secret) duration = Math.min(duration, enemy.path("periodMs").asLong());
         }
         if (duel == null) return duration;
-        if (!duel.won()) return 0;
-        var config = r.c.path("duel");
         long weight = config.path("timeWeight").asLong();
         long par = config.path("opponents").path(duel.targetCode()).path("par").asLong();
         duration = new Fraction(duration).mul(weight + duel.turnCount()).div(weight + par).ceil();
@@ -66,11 +86,11 @@ final class Hunting {
     }
 
     HuntRound plan(String name, List<List<String>> rotation, boolean detail) {
-        return plan(name, rotation, detail, r.rating());
+        return plan(name, rotation, detail, r.rating(), pendingGuard(name) > 0);
     }
 
     DuelReport.Summary summary(String name, CombatRating gear) {
-        var round = plan(name, null, false, gear);
+        var round = plan(name, null, false, gear, pendingGuard(name) > 0);
         var first = r.c.path("duel").path("opponents").path(name).path("pattern").get(0).asText();
         return new DuelReport.Summary(round.duel().outcome(), round.duel().turnCount(),
                 round.periodMs(), round.costCenti(), first);
@@ -87,13 +107,13 @@ final class Hunting {
         return changes;
     }
 
-    private HuntRound plan(String name, List<List<String>> rotation, boolean detail, CombatRating stats) {
+    private HuntRound plan(String name, List<List<String>> rotation, boolean detail, CombatRating stats, boolean guarded) {
         var zone = r.c.path("secrets").path(name);
         boolean secret = !zone.isMissingNode();
         var enemy = secret ? zone : r.c.path("monsters").path(name);
         var gear = zone.has("recommendedPower") ? stats : null;
         long rate = gear == null ? PPM : gear.efficiency(zone);
-        var duel = simulate(name, stats, rotation, detail);
+        var duel = simulate(name, stats, rotation, detail, guarded);
         long duration = period(enemy, secret, stats, rate, duel);
         Fraction injury = duel == null
                 ? new Fraction(Math.max(0, enemy.path("attack").asLong() - r.stat("defense", stats)))
@@ -113,7 +133,7 @@ final class Hunting {
                     e.getValue().path("interval").asInt(), e.getValue().path("chancePpm").asLong()));
         }
         if (secret) return new HuntRound(duration, cents, 0, Map.of(), 0, null, null,
-                zone.has("gearChancePpm"), null, 0, pages, duel);
+                zone.has("gearChancePpm"), null, 0, pages, duel, null);
         var drops = new LinkedHashMap<String,Long>();
         for (var e : enemy.path("drops").properties()) {
             String item = e.getKey();
@@ -129,7 +149,7 @@ final class Hunting {
                 r.c.has("artXp") ? r.slots.get("SKILL") : null, false,
                 r.c.has("artCurves") ? r.slots.entrySet().stream().filter(e -> !e.getKey().equals("SKILL"))
                         .map(Map.Entry::getValue).toList() : null,
-                r.effect("practicePpm") + r.insight("practicePpm"), pages, duel);
+                r.effect("practicePpm") + r.insight("practicePpm"), pages, duel, null);
     }
 
     long pills(HuntRound round) {
@@ -141,7 +161,7 @@ final class Hunting {
     }
 
     void preview(GameState.Target t, Map<String,Object> result, List<Map<String,String>> missing) {
-        var next = plan(t.targetCode);
+        var next = plan(t.targetCode, null, true);
         if (next.duel() != null) result.put("battle", BattleTactics.view(r, next));
         if ("SECRET".equals(t.type)) {
             result.put("secret", secretDetails(t.targetCode, r.same(t) ? s.activity.huntRound : next));
@@ -168,9 +188,20 @@ final class Hunting {
             supply = supply.subtract(BigInteger.valueOf(round.costCenti()));
         }
         result.put("periodMs", round.periodMs());
-        var further = next.winnable() ? supply.divide(BigInteger.valueOf(next.costCenti())) : BigInteger.ZERO;
-        result.put("maxRounds", further.add(BigInteger.valueOf(rounds)).toString());
+        var further = affordable(supply, next);
+        int guards = pendingGuard(t.targetCode);
+        if (guards > 0 && further.compareTo(BigInteger.valueOf(guards)) > 0) {
+            // 药效耗尽后可能需要更多补给，甚至无法获胜。按当前搭配另试一次无盾战斗。
+            var left = supply.subtract(BigInteger.valueOf(next.costCenti()).multiply(BigInteger.valueOf(guards)));
+            var normal = plan(t.targetCode, null, false, r.rating(), false);
+            further = BigInteger.valueOf(guards).add(affordable(left, normal));
+        }
+        result.put("maxRounds", r.same(t) && rounds == 0 ? "0" : further.add(BigInteger.valueOf(rounds)).toString());
         if (round.winnable() && !available(round)) missing.add(r.material("回血丹", pills(round)));
+    }
+
+    private static BigInteger affordable(BigInteger supply, HuntRound round) {
+        return round.winnable() ? supply.divide(BigInteger.valueOf(round.costCenti())) : BigInteger.ZERO;
     }
 
     Map<String,Object> secretDetails(String code, HuntRound round) {
@@ -268,6 +299,11 @@ final class Hunting {
         }
         s.supplyCenti += count * pillCenti - round.costCenti();
         r.gain("消耗-补给", new Fraction(-round.costCenti(), 100));
+        if (round.duel() != null && round.duel().openingShield() > 0) {
+            if (s.guardRounds <= 0) throw new IllegalStateException("战斗缺少已锁定的护心轮数");
+            s.guardRounds--;
+            r.gain("消耗-护心轮数", new Fraction(-1));
+        }
         a.roundNo++;
         if (round.duel() != null) {
             s.lastBattle = new DuelReport.Completed(s.settledAtMs, round.periodMs(), round.costCenti(), round.duel());

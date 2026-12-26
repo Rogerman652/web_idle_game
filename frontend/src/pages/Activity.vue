@@ -5,6 +5,7 @@ import { useGame } from '../store'
 import SecretList from '../components/SecretList.vue'
 import SecretDetail from '../components/SecretDetail.vue'
 import ActivitySelection from './ActivitySelection.vue'
+import AlchemyWorkshop from '../components/AlchemyWorkshop.vue'
 import ProductionInfo from '../components/ProductionInfo.vue'
 import GainList from '../components/GainList.vue'
 import ProductionDifficulty from '../components/ProductionDifficulty.vue'
@@ -42,6 +43,7 @@ const category = ref('全部')
 const selection = computed(() => props.type !== 'CULTIVATION' && route.query.target == null)
 const selected = computed(() => items.value.find(t =>
   props.type === 'CULTIVATION' || t.targetCode === route.query.target))
+const alchemy = computed(() => selected.value?.skill === '炼丹' && s.value.alchemy?.formulas[selected.value.targetCode!])
 const upgrade = computed(() => selected.value?.toolUpgrade)
 const alreadyUpgraded = computed(() => upgrade.value && upgrade.value.currentTier >= (selected.value?.tier ?? 0))
 const currentTool = computed(() => s.value.inventory.find(i => i.slot === selected.value?.slot && i.category === '工具'))
@@ -66,7 +68,7 @@ const savedMaterials = computed(() => {
 const round = computed(() => elapsed(s.value, props.now))
 const quantity = computed(() => preview.value?.baseQuantity ?? selected.value?.quantity ?? 0)
 watch(
-  [previewKey, () => s.value.stateVersion, retry],
+  [previewKey, () => s.value.stateVersion, retry, () => !!alchemy.value],
   async ([code], previous, onCleanup) => {
     let stale = false
     onCleanup(() => { stale = true })
@@ -75,7 +77,7 @@ watch(
       editingTactics.value = false
     }
     failed.value = false
-    if (library.value || !selected.value) return
+    if (library.value || !selected.value || alchemy.value) return
     const data = await game.query<Preview>('/activities/preview', target(selected.value))
     if (!stale) {
       if (data || !preview.value?.battle) preview.value = data
@@ -101,7 +103,8 @@ function tacticsSaved() {
   <ActivitySelection v-else-if="selection" :type="type" :items="items" :forge="forge" v-model:group="group" v-model:category="category" />
   <GamePanel v-else :title="type === 'CULTIVATION' ? '修炼' : undefined">
     <RouterLink v-if="type !== 'CULTIVATION'" class="back-link" :to="back">← 返回{{ forge === '工具' ? '工具升阶' : forge ? '装备打造' : type === 'SECRET' ? '秘境' : names[type] }}列表</RouterLink>
-    <template v-if="selected">
+    <AlchemyWorkshop v-if="selected && alchemy" :key="previewKey" :item="selected" :now="now" />
+    <template v-else-if="selected">
       <div v-if="selected.targetCode" class="work-head">
         <InkIcon :code="outputOf(selected)" />
         <div>
@@ -124,7 +127,7 @@ function tacticsSaved() {
         <p v-else>修炼效率 {{ a.cultivationPerMinute }} / 分钟。后期修为达标后转存储备，储备满后自然结束。
           <template v-if="!a.growth">预计储备增长 {{ Number(a.cultivationPerMinute) / 2 }} / 分钟。</template>
         </p>
-        <CultivationGrowth v-if="a.growth" :growth="a.growth" :active="!!active" />
+        <CultivationGrowth v-if="a.growth" :growth="a.growth" :active="!!active" :alchemy="!!s.alchemy" />
       </div>
       <template v-if="art">
         <ProgressBar :title="'已装备 · 熟练度 Lv.' + art.level" :value="art.xp" :max="art.requiredXp" />

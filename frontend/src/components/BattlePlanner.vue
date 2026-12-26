@@ -29,6 +29,7 @@ const tab = computed(() => {
 const liveIndex = computed(() => locked.value && tab.value === 'live'
   ? Math.floor(elapsed(props.snapshot, props.now) * locked.value.duel.turnCount / locked.value.periodMs) : undefined)
 const draft = ref<Rotation>()
+const liveHunt = computed(() => !draft.value && props.type === 'HUNTING' && tab.value === 'live')
 const line = ref(0)
 const trial = ref<BattlePreview>()
 const failed = ref(false)
@@ -77,6 +78,12 @@ async function save() {
 
 <template>
   <section class="planner" aria-label="斗气回合战">
+    <div v-if="snapshot.alchemy" class="split">
+      <RouterLink :to="{ name: 'crafting', query: { target: '护心丹' } }">炼制护心丹 ↗</RouterLink>
+      <small>剩余 {{ snapshot.alchemy.guardRounds }} 场 · 首回合护盾 +{{ snapshot.alchemy.guardShield }}
+        <template v-if="locked?.duel.openingShield">（含已开轮）</template>
+      </small>
+    </div>
     <div v-if="!draft" class="switches">
       <div v-if="locked || last" role="group" aria-label="战报来源" class="choices-bar">
         <button v-if="locked" :aria-pressed="tab === 'live'" @click="view = 'live'">本轮锁定</button>
@@ -101,13 +108,15 @@ async function save() {
         <template v-if="showing">
           <div class="quote result" :class="{ loss: showing.duel.outcome !== 'WIN' }" aria-live="polite">
             <b>{{ source }} · {{ tacticName(plan.templates, showing.duel.rotation) }}</b>
-            <strong>{{ showing.duel.turnCount }} 回合{{ outcomeLabel[showing.duel.outcome] }}</strong>
+            <span v-if="showing.duel.openingShield">护心丹 · 首回合护盾 +{{ showing.duel.openingShield }}</span>
+            <strong>{{ liveHunt ? '预计 ' : '' }}{{ showing.duel.turnCount }} 回合{{ outcomeLabel[showing.duel.outcome] }}</strong>
             <span v-if="showing.periodMs">{{ battleTime(showing.periodMs) }} · 补给 {{ showing.costCenti / 100 }} 点</span>
             <span v-else>敌方剩余生命 {{ showing.duel.enemyHp }} · 无法开轮</span>
           </div>
           <p v-if="difference" role="status">{{ difference }}</p>
           <p v-else-if="draft && showing.duel.outcome !== 'WIN'" role="alert">保存后此目标将无法开新轮。已锁定的一轮仍会正常结算。</p>
           <p v-else-if="!draft && tab === 'last'">上一场已于 {{ time(last!.atMs) }} 结算。</p>
+          <p v-else-if="liveHunt">击杀后自动结算，战果可在「上一场」查看。新战术从下一轮开始生效。</p>
           <p v-else-if="!draft && tab === 'live'">本轮结果已锁定，进度仅用于回看。新战术从下一轮开始生效。</p>
           <p v-else-if="!draft && active && !locked">旧版在途轮没有战报。这里展示下一轮试算。</p>
         </template>
@@ -124,7 +133,7 @@ async function save() {
           </p>
           <DuelReplay :key="draft ? 'draft' : tab === 'live' ? 'live' + active?.roundNo : tab"
             :duel="showing.duel" :player="snapshot.name" :focus-index="draft ? line : undefined"
-            :live-index="draft ? undefined : liveIndex" />
+            :live-index="draft ? undefined : liveIndex" :live-hunt="liveHunt" />
           <div class="footnote">
             <span>{{ showing.duel.method }} · {{ showing.duel.style }} · 基础吸气 {{ showing.duel.draw }} 枚 / 回合</span>
             <span>每轮最多 {{ showing.duel.maxTurns }} 回合 · 临战生命与气池每轮重置</span>

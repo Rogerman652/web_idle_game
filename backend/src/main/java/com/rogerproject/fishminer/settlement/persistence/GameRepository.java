@@ -96,6 +96,12 @@ public class GameRepository {
         payload.set("temperUses", json.valueToTree(state.temperUses));
         payload.set("secretMisses", json.valueToTree(state.secretMisses));
         payload.set("slotEnhancements", json.valueToTree(state.slotEnhancements));
+        if (state.guardRounds != 0 || !state.savedFormulas.isEmpty()) {
+            var alchemy = payload.putObject("alchemy").put("guardRounds", state.guardRounds);
+            alchemy.set("savedFormulas", json.valueToTree(state.savedFormulas));
+        }
+        if (state.defaultActivity != null && state.defaultActivity.formula != null)
+            payload.set("defaultFormula", json.valueToTree(state.defaultActivity.formula));
         if (!state.battlePlans.isEmpty() || state.lastBattle != null) {
             var duels = payload.putObject("duels");
             duels.set("battlePlans", json.valueToTree(state.battlePlans));
@@ -115,6 +121,7 @@ public class GameRepository {
         }
         var a = state.activity;
         if (a == null) return payload;
+        if (a.formula != null) payload.set("formula", json.valueToTree(a.formula));
         payload.set("gains", json.valueToTree(a.gains));
         if (a.huntRound != null) {
             ObjectNode round = json.valueToTree(a.huntRound);

@@ -6,7 +6,7 @@ import java.util.Set;
 public record CharacterClock(long realAtMs, long gameAtMs, int speed) {
     public static final long PPM_SCALE = 1_000_000L;
     private static final Set<Integer> SPEEDS = Set.of(1, 10, 60, 360, 3600);
-    private static final Set<Long> JUMPS_MS = Set.of(3_600_000L, 21_600_000L, 86_400_000L, 604_800_000L);
+    private static final Set<Long> JUMPS_MS = Set.of(3_600_000L, 21_600_000L, 86_400_000L, 172_800_000L, 604_800_000L);
 
     public CharacterClock {
         if (!SPEEDS.contains(speed)) throw new IllegalArgumentException("无效的角色时钟倍率");

@@ -31,6 +31,8 @@ public final class GameState {
     public Fraction cultivation = Fraction.ZERO, reserve = Fraction.ZERO;
     public Fraction studyBoostMs = Fraction.ZERO;
     public Fraction power = Fraction.ZERO, toxicity = Fraction.ZERO;
+    public int guardRounds;
+    public Map<String,Map<String,Alchemy.Dose>> savedFormulas = new TreeMap<>();
     public Map<String,Integer> talents = new LinkedHashMap<>();
     public Map<String,Integer> temperUses = new TreeMap<>();
     public Map<String,Integer> secretMisses = new TreeMap<>();
@@ -61,6 +63,8 @@ public final class GameState {
 
     public static class Target {
         public String type, targetCode;
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public Map<String,Alchemy.Dose> formula;
         public Target() {}
         public Target(String type, String targetCode) {
             this.type = type;
@@ -83,14 +87,15 @@ public final class GameState {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record HuntRound(long periodMs, long costCenti, long rewardPpm,
                             Map<String,Long> drops, long extraHidePpm, String methodCode, String skillCode, boolean gearRoll,
-                            List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages, DuelReport duel) {
+                            List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages, DuelReport duel,
+                            AfterGuard afterGuard) {
         public boolean winnable() { return duel == null || duel.won(); }
 
         public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
                          long extraHidePpm, String methodCode, String skillCode, boolean gearRoll,
                          List<String> extraSkills, long practicePpm, Map<String,PageDrop> pages) {
             this(periodMs, costCenti, rewardPpm, drops, extraHidePpm, methodCode, skillCode,
-                    gearRoll, extraSkills, practicePpm, pages, null);
+                    gearRoll, extraSkills, practicePpm, pages, null, null);
         }
         public HuntRound(long periodMs, long costCenti, long rewardPpm, Map<String,Long> drops,
                          long extraHidePpm, String methodCode, String skillCode, boolean gearRoll) {
@@ -102,6 +107,7 @@ public final class GameState {
         }
     }
 
+    public record AfterGuard(int guardedRounds, long periodMs, long costCenti) {}
     public record PageDrop(int interval, long chancePpm) {}
 
     public record Event(long seq, long atMs, String type, String message, long amount) {}
